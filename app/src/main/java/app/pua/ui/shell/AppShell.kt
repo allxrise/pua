@@ -41,6 +41,7 @@ import app.pua.feature.gym.PrDialog
 import app.pua.feature.gym.RoutineEditorScreen
 import app.pua.feature.gym.SessionScreen
 import app.pua.feature.notes.NoteEditorScreen
+import app.pua.feature.notes.NotesRepository
 import app.pua.feature.notes.NotesListScreen
 import app.pua.feature.reminders.PlaceEditorScreen
 import app.pua.feature.reminders.PlacesScreen
@@ -159,7 +160,12 @@ fun AppShell(app: PuaApp) {
                     )
                 }
                 entry<Screen.NoteEditor> { key ->
-                    NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() })
+                    NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() }, onOpenNote = { target ->
+                        scope.launch {
+                            val name = NotesRepository.sanitize(target)
+                            if (name.isNotEmpty()) { app.notes.ensure(name, ""); open(Screen.NoteEditor(name)) }
+                        }
+                    })
                 }
                 entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, onBack = { back() }) }
                 entry<Screen.Today> {

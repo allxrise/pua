@@ -24,6 +24,9 @@ data class NoteSummary(
  * layered on top for app-wide search later.
  */
 class NotesRepository(private val vault: File, scope: CoroutineScope) {
+    /** Folder holding the .md files (images can be referenced relative to it). */
+    val vaultDir: File get() = vault
+
     /** Called after every save (inline reminders, search index). */
     var onSaved: (suspend (name: String, body: String) -> Unit)? = null
     var onDeleted: (suspend (name: String) -> Unit)? = null

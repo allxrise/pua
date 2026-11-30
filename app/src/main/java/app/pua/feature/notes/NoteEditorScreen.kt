@@ -1,12 +1,10 @@
 package app.pua.feature.notes
 
-import androidx.compose.foundation.layout.windowInsetsPadding
-import app.pua.ui.touch.deadInsets
-import app.pua.ui.touch.safeTopBarInsets
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -39,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -47,11 +47,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.pua.feature.notes.live.LiveEditor
+import app.pua.feature.notes.live.LiveEditorState
+import app.pua.ui.touch.deadInsets
+import app.pua.ui.touch.safeTopBarInsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 
+/**
+ * Note editor with two modes over the same markdown: live preview (default, Obsidian-style)
+ * and source (plain text). Both autosave through one [NoteSession].
+ */
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun NoteEditorScreen(
@@ -59,64 +67,82 @@ fun NoteEditorScreen(
     appScope: CoroutineScope,
     noteName: String,
     onBack: () -> Unit,
+    onOpenNote: (String) -> Unit = {},
 ) {
     val isNew = noteName.startsWith("Untitled")
     val title = rememberTextFieldState(if (isNew) "" else noteName)
     val titleFocus = remember { FocusRequester() }
-    val body = rememberTextFieldState()
+    val source = rememberTextFieldState()
+    var live by rememberSaveable { mutableStateOf(true) }
+    var liveState by remember { mutableStateOf<LiveEditorState?>(null) }
     var session by remember { mutableStateOf<NoteSession?>(null) }
+
+    fun currentBody(): String = if (live) liveState?.text ?: "" else source.text.toString()
 
     LaunchedEffect(noteName) {
         val text = repo.read(noteName)
-        body.setTextAndPlaceCursorAtEnd(text)
-        body.undoState.clearHistory()
+        source.setTextAndPlaceCursorAtEnd(text)
+        source.undoState.clearHistory()
+        liveState = LiveEditorState(text)
         session = NoteSession(repo, appScope, noteName, text)
         if (isNew) titleFocus.requestFocus()
+    }
+
+    fun switchMode() {
+        if (live) {
+            source.setTextAndPlaceCursorAtEnd(liveState?.text ?: "")
+        } else {
+            liveState = LiveEditorState(source.text.toString())
+        }
+        live = !live
     }
 
     val active = session
     if (active != null) {
         LaunchedEffect(active) {
-            snapshotFlow { title.text.toString() to body.text.toString() }
+            snapshotFlow { title.text.toString() to currentBody() }
                 .drop(1)
                 .debounce(500)
                 .collect { (t, b) -> active.submit(t, b) }
         }
         DisposableEffect(active) {
-            onDispose { active.finish(title.text.toString(), body.text.toString()) }
+            onDispose { active.finish(title.text.toString(), currentBody()) }
         }
     }
+
+    val target: ToolbarTarget? = if (live) liveState else remember(source) { SourceTarget(source) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 windowInsets = safeTopBarInsets(),
-                title = {
-                    TitleField(title, Modifier.focusRequester(titleFocus))
-                },
+                title = { TitleField(title, Modifier.focusRequester(titleFocus)) },
+                actions = { TextButton(onClick = ::switchMode) { Text(if (live) "Source" else "Preview") } },
             )
         },
-        bottomBar = {
-            EditorToolbar(body, Modifier.navigationBarsPadding().imePadding())
-        },
+        bottomBar = { target?.let { EditorToolbar(it, Modifier.navigationBarsPadding().imePadding()) } },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            BasicTextField(
-                state = body,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        val ls = liveState
+        if (live && ls != null) {
+            LiveEditor(
+                state = ls,
+                vaultDir = repo.vaultDir,
+                onOpenNote = onOpenNote,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding()),
+                modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                BasicTextField(
+                    state = source,
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Monospace),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                )
+            }
         }
     }
 }
@@ -125,11 +151,7 @@ fun NoteEditorScreen(
 private fun TitleField(state: TextFieldState, modifier: Modifier = Modifier) {
     Box {
         if (state.text.isEmpty()) {
-            Text(
-                "Title",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("Title", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         BasicTextField(
             state = state,
@@ -146,32 +168,28 @@ private fun TitleField(state: TextFieldState, modifier: Modifier = Modifier) {
  * on a standard keyboard those keys are in the untouchable strip.
  */
 @Composable
-private fun EditorToolbar(state: TextFieldState, modifier: Modifier = Modifier) {
+private fun EditorToolbar(target: ToolbarTarget, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.windowInsetsPadding(deadInsets())) {
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(onClick = { MarkdownEditing.newline(state) }) { Text("↵ Enter") }
-                FilledTonalButton(onClick = { MarkdownEditing.backspace(state) }) { Text("⌫") }
-                FilledTonalButton(onClick = { state.undoState.undo() }, enabled = state.undoState.canUndo) { Text("↶") }
-                FilledTonalButton(onClick = { state.undoState.redo() }, enabled = state.undoState.canRedo) { Text("↷") }
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = target::newline) { Text("↵ Enter") }
+                FilledTonalButton(onClick = target::backspace) { Text("⌫") }
+                FilledTonalButton(onClick = target::undo, enabled = target.canUndo) { Text("↶") }
+                FilledTonalButton(onClick = target::redo, enabled = target.canRedo) { Text("↷") }
             }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-            ) {
-                ToolKey("H") { MarkdownEditing.cycleHeading(state) }
-                ToolKey("B", mono = false) { MarkdownEditing.wrap(state, "**") }
-                ToolKey("I", mono = false) { MarkdownEditing.wrap(state, "*") }
-                ToolKey("☐") { MarkdownEditing.toggleTask(state) }
-                ToolKey("•") { MarkdownEditing.toggleBullet(state) }
-                ToolKey("⇥") { MarkdownEditing.indent(state) }
-                ToolKey("⇤") { MarkdownEditing.outdent(state) }
-                ToolKey("[ ]()") { MarkdownEditing.link(state) }
-                ToolKey("`") { MarkdownEditing.wrap(state, "`") }
-                ToolKey("~~") { MarkdownEditing.wrap(state, "~~") }
-                ToolKey("==") { MarkdownEditing.wrap(state, "==") }
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+                ToolKey("H") { target.apply(MarkdownEditing::cycleHeading) }
+                ToolKey("B", mono = false) { target.apply { MarkdownEditing.wrap(it, "**") } }
+                ToolKey("I", mono = false) { target.apply { MarkdownEditing.wrap(it, "*") } }
+                ToolKey("☐") { target.apply(MarkdownEditing::toggleTask) }
+                ToolKey("•") { target.apply(MarkdownEditing::toggleBullet) }
+                ToolKey("⇥") { target.apply(MarkdownEditing::indent) }
+                ToolKey("⇤") { target.apply(MarkdownEditing::outdent) }
+                ToolKey("[ ]()") { target.apply(MarkdownEditing::link) }
+                ToolKey("[[ ]]") { target.apply { MarkdownEditing.wrapPair(it, "[[", "]]") } }
+                ToolKey("`") { target.apply { MarkdownEditing.wrap(it, "`") } }
+                ToolKey("~~") { target.apply { MarkdownEditing.wrap(it, "~~") } }
+                ToolKey("==") { target.apply { MarkdownEditing.wrap(it, "==") } }
             }
         }
     }
@@ -179,10 +197,7 @@ private fun EditorToolbar(state: TextFieldState, modifier: Modifier = Modifier) 
 
 @Composable
 private fun ToolKey(label: String, mono: Boolean = true, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.size(width = 56.dp, height = 48.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium.let { if (mono) it.copy(fontFamily = FontFamily.Monospace) else it },
-        )
+    TextButton(onClick = onClick, modifier = Modifier.size(width = 60.dp, height = 48.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium.let { if (mono) it.copy(fontFamily = FontFamily.Monospace) else it }, maxLines = 1)
     }
 }

@@ -124,6 +124,15 @@ object MarkdownEditing {
         selection = if (min == max) TextRange(min + marker.length) else TextRange(min + marker.length, max + marker.length)
     }
 
+    /** Wraps the selection with different open/close markers, e.g. `[[` `]]`. */
+    fun wrapPair(state: TextFieldState, open: String, close: String) = state.edit {
+        val min = selection.min
+        val max = selection.max
+        insert(max, close)
+        insert(min, open)
+        selection = if (min == max) TextRange(min + open.length) else TextRange(min + open.length, max + open.length)
+    }
+
     fun link(state: TextFieldState) = state.edit {
         val min = selection.min
         val max = selection.max
