@@ -1,5 +1,6 @@
 package app.pua.feature.settings
 
+import app.pua.ui.touch.safeScaffoldInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pua.data.SettingsRepository
 import app.pua.data.TouchZone
-import app.pua.ui.touch.CalibrationDialog
+import app.pua.ui.touch.TouchMapDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -46,6 +47,7 @@ fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
     fun update(f: (TouchZone) -> TouchZone) = scope.launch { settings.update(f) }
 
     Scaffold(
+        contentWindowInsets = safeScaffoldInsets(),
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -73,14 +75,17 @@ fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
                     onValueChangeFinished = { update { it.copy(deadFraction = slider.value) } },
                 )
             }
-            Button(onClick = { calibrating = true }) { Text("Calibrate by touch…") }
-            SwitchRow("Show clock in the dead strip", zone.showRail) { v -> update { it.copy(showRail = v) } }
+            Button(onClick = { calibrating = true }) { Text("Map touch area…") }
+            SwitchRow("Shrink the app to the touchable area", zone.reserveStrip) { v -> update { it.copy(reserveStrip = v) } }
+            if (zone.reserveStrip) {
+                SwitchRow("Show clock in the dead strip", zone.showRail) { v -> update { it.copy(showRail = v) } }
+            }
             SwitchRow("Tint the dead strip (debug)", zone.debugTint) { v -> update { it.copy(debugTint = v) } }
         }
     }
 
     if (calibrating) {
-        CalibrationDialog(
+        TouchMapDialog(
             onDismiss = { calibrating = false },
             onSave = { f ->
                 update { it.copy(enabled = true, deadFraction = f) }

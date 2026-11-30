@@ -1,5 +1,8 @@
 package app.pua.feature.notes
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import app.pua.ui.touch.deadInsets
+import app.pua.ui.touch.safeTopBarInsets
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +95,7 @@ fun NoteEditorScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                windowInsets = safeTopBarInsets(),
                 title = {
                     TitleField(title, Modifier.focusRequester(titleFocus))
                 },
@@ -144,7 +148,7 @@ private fun TitleField(state: TextFieldState, modifier: Modifier = Modifier) {
 @Composable
 private fun EditorToolbar(state: TextFieldState, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
-        Column {
+        Column(Modifier.windowInsetsPadding(deadInsets())) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

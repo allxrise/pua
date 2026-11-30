@@ -1,5 +1,7 @@
 package app.pua.feature.notes
 
+import app.pua.ui.touch.safeTopBarInsets
+import app.pua.ui.touch.safeScaffoldInsets
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +67,7 @@ fun NotesListScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        contentWindowInsets = safeScaffoldInsets(),
         topBar = {
             LargeTopAppBar(
                 title = { Text("Notes") },
@@ -72,6 +75,7 @@ fun NotesListScreen(
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,
+                windowInsets = safeTopBarInsets(),
             )
         },
         floatingActionButton = {

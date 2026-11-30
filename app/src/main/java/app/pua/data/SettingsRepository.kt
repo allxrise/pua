@@ -1,6 +1,7 @@
 package app.pua.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -12,11 +13,15 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 
 /**
  * The phone's right edge doesn't register touches. [deadFraction] is the share of the screen
- * width (from the right) that can't be touched. Everything interactive is laid out left of it.
+ * width (from the right) that can't be touched. Controls are kept left of it.
+ *
+ * [reserveStrip] off (default): the app draws full width; only controls are inset.
+ * [reserveStrip] on: the whole app shrinks to the touchable part and the strip shows a clock.
  */
 data class TouchZone(
     val enabled: Boolean = true,
     val deadFraction: Float = DEFAULT_DEAD_FRACTION,
+    val reserveStrip: Boolean = false,
     val showRail: Boolean = true,
     val debugTint: Boolean = false,
 ) {
@@ -30,31 +35,28 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val zoneEnabled = booleanPreferencesKey("touch_zone_enabled")
         val deadFraction = floatPreferencesKey("touch_zone_dead_fraction")
+        val reserveStrip = booleanPreferencesKey("touch_zone_reserve_strip")
         val showRail = booleanPreferencesKey("touch_zone_show_rail")
         val debugTint = booleanPreferencesKey("touch_zone_debug_tint")
     }
 
-    val touchZone: Flow<TouchZone> = context.dataStore.data.map { p ->
-        TouchZone(
-            enabled = p[Keys.zoneEnabled] ?: true,
-            deadFraction = (p[Keys.deadFraction] ?: TouchZone.DEFAULT_DEAD_FRACTION)
-                .coerceIn(0f, TouchZone.MAX_DEAD_FRACTION),
-            showRail = p[Keys.showRail] ?: true,
-            debugTint = p[Keys.debugTint] ?: false,
-        )
-    }
+    private fun Preferences.toZone() = TouchZone(
+        enabled = this[Keys.zoneEnabled] ?: true,
+        deadFraction = (this[Keys.deadFraction] ?: TouchZone.DEFAULT_DEAD_FRACTION)
+            .coerceIn(0f, TouchZone.MAX_DEAD_FRACTION),
+        reserveStrip = this[Keys.reserveStrip] ?: false,
+        showRail = this[Keys.showRail] ?: true,
+        debugTint = this[Keys.debugTint] ?: false,
+    )
+
+    val touchZone: Flow<TouchZone> = context.dataStore.data.map { it.toZone() }
 
     suspend fun update(transform: (TouchZone) -> TouchZone) {
         context.dataStore.edit { p ->
-            val current = TouchZone(
-                enabled = p[Keys.zoneEnabled] ?: true,
-                deadFraction = p[Keys.deadFraction] ?: TouchZone.DEFAULT_DEAD_FRACTION,
-                showRail = p[Keys.showRail] ?: true,
-                debugTint = p[Keys.debugTint] ?: false,
-            )
-            val next = transform(current)
+            val next = transform(p.toZone())
             p[Keys.zoneEnabled] = next.enabled
             p[Keys.deadFraction] = next.deadFraction.coerceIn(0f, TouchZone.MAX_DEAD_FRACTION)
+            p[Keys.reserveStrip] = next.reserveStrip
             p[Keys.showRail] = next.showRail
             p[Keys.debugTint] = next.debugTint
         }

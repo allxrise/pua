@@ -1,5 +1,6 @@
 package app.pua.ui.shell
 
+import app.pua.ui.touch.safeNavBarInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,7 +60,7 @@ fun AppShell(app: PuaApp) {
     Scaffold(
         bottomBar = {
             if (showBar) {
-                NavigationBar {
+                NavigationBar(windowInsets = safeNavBarInsets()) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = tab == currentTab,
