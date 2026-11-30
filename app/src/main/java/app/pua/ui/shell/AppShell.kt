@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -167,7 +168,7 @@ fun AppShell(app: PuaApp) {
                         }
                     })
                 }
-                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, onBack = { back() }) }
+                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, onBack = { back() }) }
                 entry<Screen.Today> {
                     TodayScreen(
                         app,
@@ -236,7 +237,15 @@ fun AppShell(app: PuaApp) {
                         onAddExercise = { open(Screen.ExercisePicker(sessionId = key.id)) },
                         onExercise = { open(Screen.ExerciseDetail(it)) },
                         onBack = { back() },
-                        onFinished = { prs = it; back() },
+                        onFinished = {
+                            prs = it
+                            back()
+                            scope.launch {
+                                app.gym.history.first().firstOrNull { h -> h.id == key.id }?.let { h ->
+                                    app.health.recordWorkout(h.name, h.startedAt, h.endedAt ?: System.currentTimeMillis())
+                                }
+                            }
+                        },
                     )
                 }
                 entry<Screen.ExercisePicker> { key ->

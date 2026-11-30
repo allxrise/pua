@@ -13,7 +13,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 
-data class InlineColors(val link: Color, val codeBg: Color, val highlight: Color, val marker: Color)
+data class InlineColors(val link: Color, val codeBg: Color, val highlight: Color, val marker: Color, val onHighlight: Color = Color.Unspecified)
 
 /**
  * Inline markdown. [render] hides the syntax (preview); [highlight] keeps every character and
@@ -27,7 +27,7 @@ object Inline {
         Rule(Regex("""\*\*(.+?)\*\*|__(.+?)__"""), { SpanStyle(fontWeight = FontWeight.Bold) }),
         Rule(Regex("""(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?!\*)|(?<![_\w])_(?!\s)(.+?)(?<!\s)_(?!\w)"""), { SpanStyle(fontStyle = FontStyle.Italic) }),
         Rule(Regex("""~~(.+?)~~"""), { SpanStyle(textDecoration = TextDecoration.LineThrough) }),
-        Rule(Regex("""==(.+?)=="""), { SpanStyle(background = it.highlight) }),
+        Rule(Regex("""==(.+?)=="""), { SpanStyle(background = it.highlight, color = it.onHighlight) }),
         Rule(Regex("""\[\[([^\]|]+)(?:\|([^\]]+))?]]"""), { SpanStyle(color = it.link) }, "wiki"),
         Rule(Regex("""(?<!!)\[([^\]]+)]\(([^)\s]+)\)"""), { SpanStyle(color = it.link, textDecoration = TextDecoration.Underline) }, "link"),
     )

@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "pua"
-include(":app")
+include(":app", ":wear")

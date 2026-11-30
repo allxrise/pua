@@ -22,21 +22,22 @@ Rules:
 |---|---|---|
 | 1 | Foundation: theme, touch-safe zone, navigation shell, settings | ✅ |
 | 2 | Basic notes: `.md` vault, list/search, plain editor + keyboard toolbar, autosave/rename | ✅ |
-| 3 | Reminders (time): Room DB, one-off + recurring (RRULE), exact alarms, notification actions, reboot rescheduling | ⏭ next |
-| 4 | Reminders (location): saved places, geofences (Play Services) or `LocationManager` proximity alert as the fallback | |
-| 5 | Gym: exercise library, routines, live session logging, rest timer (foreground service), PRs/stats | |
-| 6 | Today screen + daily note + inline `@time` / `@place` reminders in notes | |
-| 7 | Habits, expenses/subscriptions, widgets (Glance), Quick Settings tile | |
-| 8 | App-wide: global search (FTS), command palette, encrypted backup, module toggles | |
-| 9 | Complex notes: block-based live-preview editor (`org.jetbrains:markdown`), tables/images/code blocks; CodeMirror 6 WebView as fallback | |
-| 10 | Wear OS (rest timer, set logging), Health Connect | |
+| 3 | Reminders (time): Room DB, one-off + recurring, exact alarms, notification actions, reboot rescheduling | ✅ |
+| 4 | Reminders (location): saved places, geofences (Play Services) or `LocationManager` proximity alert as the fallback | ✅ |
+| 5 | Gym: exercise library, routines, live session logging, rest timer (foreground service), PRs/stats | ✅ |
+| 6 | Today screen + daily note + inline `@time` / `@place` reminders in notes | ✅ |
+| 7 | Habits, expenses/subscriptions, widgets (Glance), Quick Settings tile | ✅ |
+| 8 | App-wide: global search (FTS), command palette, encrypted backup, module toggles | ✅ |
+| 9 | Complex notes: block-based live-preview editor (`org.jetbrains:markdown`), tables/images/code blocks; CodeMirror 6 WebView as fallback | ✅ |
+| 10 | Wear OS (rest timer, set logging), Health Connect | ✅ |
 
 ## Architecture
 
 - Single `:app` module for now, organized by feature package (`feature/notes`, `feature/settings`, …); split into modules when the build gets slow.
 - Manual DI via `PuaApp`.
 - Notes: plain `.md` files in `filesDir/vault`; the file name is the title. SAF folder picker for an external/Syncthing vault comes later.
-- Structured data (reminders, gym): Room, added in phase 3.
+- Structured data (reminders, places, gym, habits, money, inline links, note search index): Room with auto-migrations.
+- `:wear` module: Wear OS companion (same applicationId) talking to the phone over the Data Layer.
 - Navigation 3 with one back stack; tab roots show the bottom bar.
 
 ## Build notes

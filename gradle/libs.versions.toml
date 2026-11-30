@@ -15,6 +15,9 @@ playLocation = "21.4.0"
 osmdroid = "6.1.20"
 glance = "1.2.0"
 coil = "3.3.0"
+healthConnect = "1.1.0"
+playWearable = "19.0.0"
+wearCompose = "1.7.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -42,6 +45,10 @@ glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = 
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playWearable" }
+wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
+wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

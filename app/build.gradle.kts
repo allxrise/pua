@@ -54,6 +54,8 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
+    implementation(libs.health.connect)
+    implementation(libs.play.services.wearable)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

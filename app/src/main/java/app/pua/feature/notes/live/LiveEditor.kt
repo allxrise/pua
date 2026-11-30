@@ -61,7 +61,7 @@ fun LiveEditor(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val colors = InlineColors(link = cs.primary, codeBg = cs.surfaceContainerHighest, highlight = cs.tertiaryContainer, marker = cs.outline)
+    val colors = InlineColors(link = cs.primary, codeBg = cs.surfaceContainerHighest, highlight = cs.tertiaryContainer, marker = cs.outline, onHighlight = cs.onTertiaryContainer)
     LazyColumn(modifier, contentPadding = contentPadding) {
         itemsIndexed(state.blocks, key = { _, b -> b.id }) { i, block ->
             if (state.focus == i) {

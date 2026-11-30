@@ -4,6 +4,8 @@ import android.app.Application
 import app.pua.data.PuaDatabase
 import app.pua.data.SettingsRepository
 import app.pua.feature.backup.BackupManager
+import app.pua.feature.health.Health
+import app.pua.feature.health.WearBridge
 import app.pua.feature.gym.GymRepository
 import app.pua.feature.habits.HabitsRepository
 import app.pua.feature.money.MoneyFormat
@@ -44,6 +46,8 @@ class PuaApp : Application() {
         private set
     lateinit var backup: BackupManager
         private set
+    lateinit var health: Health
+        private set
     val defaultCurrency: String by lazy { MoneyFormat.defaultCurrency() }
 
     /** Actions requested from outside the UI (Quick Settings tile, widget, shortcuts). */
@@ -74,6 +78,8 @@ class PuaApp : Application() {
             reminders.rescheduleAll()
         }
         backup = BackupManager(this)
+        health = Health(this)
+        WearBridge.start(this)
         habits = HabitsRepository(db.habits(), reminders)
         money = MoneyRepository(db.money(), reminders)
         // Keep the home-screen widget fresh while the process is alive.

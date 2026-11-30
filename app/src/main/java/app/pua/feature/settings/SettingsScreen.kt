@@ -47,7 +47,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, onBack: () -> Unit) {
+fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health: app.pua.feature.health.Health, onBack: () -> Unit) {
     val prefs by settings.prefs(defaultCurrency).collectAsStateWithLifecycle(initialValue = AppPrefs(defaultCurrency))
     val zone by settings.touchZone.collectAsStateWithLifecycle(initialValue = TouchZone())
     val scope = rememberCoroutineScope()
@@ -95,6 +95,9 @@ fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, onBack
                 SwitchRow(label, key !in prefs.hiddenModules) { v -> scope.launch { settings.setModuleVisible(key, v) } }
             }
 
+            Text("Health Connect", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            HealthConnectRow(health)
+
             Text("Currency", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOf(defaultCurrency) + listOf("TRY", "USD", "EUR", "GBP")).distinct().forEach { c ->
@@ -125,5 +128,18 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     ) {
         Switch(checked = checked, onCheckedChange = onChange)
         Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun HealthConnectRow(health: app.pua.feature.health.Health) {
+    var granted by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val scope = rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { granted = health.granted() }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(health.permissionContract()) { granted = it }
+    when {
+        !health.available -> Text("Health Connect isn't available on this device.", style = MaterialTheme.typography.bodySmall)
+        granted.containsAll(health.permissions) -> Text("Connected: workouts are saved, steps show on Today.", style = MaterialTheme.typography.bodyMedium)
+        else -> Button(onClick = { scope.launch { launcher.launch(health.permissions) } }) { Text("Connect Health Connect") }
     }
 }

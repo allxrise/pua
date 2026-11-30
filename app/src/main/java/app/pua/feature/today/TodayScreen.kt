@@ -69,6 +69,7 @@ fun TodayScreen(
     val next = remember(reminders) { reminders.filter { !it.done && !it.isPlace && it.dueAt >= endOfToday }.minByOrNull { it.dueAt } }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val dailyName = today.toString()
+    val steps by androidx.compose.runtime.produceState<Long?>(null) { value = app.health.stepsToday() }
 
     fun openDaily() = scope.launch {
         app.notes.ensure(dailyName, "# ${today.format(DateTimeFormatter.ofPattern("EEEE d MMMM"))}\n\n## Tasks\n- [ ] \n\n## Notes\n")
@@ -124,6 +125,7 @@ fun TodayScreen(
             }
             if (showGym) item {
                 Section("Gym") {
+                    steps?.let { Text("%,d steps today".format(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val a = active
                     if (a != null) {
                         Button(onClick = { onOpenSession(a.id) }) { Text("Resume ${a.name}") }
