@@ -9,6 +9,7 @@ The phone's right ~22% of the screen (full height) does not register touches. Ev
 Rules:
 - The whole interactive UI lives inside `TouchSafeRoot` (left part). The dead strip only shows look-only info (`SideRail`: clock now; next reminder or rest timer later).
 - Anything that opens its own window must use `SafeDialog` / `SafeAlertDialog`. Don't use `AlertDialog`, `DatePickerDialog`, `TimePickerDialog` or `ModalBottomSheet` directly, because they size themselves to the full screen.
+- A control only needs part of itself in the touchable area; its text may extend into the strip. Icon-only controls (top bar actions, nav items) stay fully inside.
 - Put controls before labels in rows (switch on the left).
 - Swipe gestures must be startable from the left side. Back gesture: left edge only.
 - Keyboard keys on the right (Backspace, Enter, P, L…) are unreachable. The editor toolbar provides Enter, Backspace, undo and redo. On the system side, use Gboard's one-handed mode docked left.

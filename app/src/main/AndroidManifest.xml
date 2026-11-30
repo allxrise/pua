@@ -32,6 +32,7 @@
         </activity>
 
         <receiver android:name=".feature.reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".feature.gym.RestTimerReceiver" android:exported="false" />
         <receiver android:name=".feature.reminders.GeofenceReceiver" android:exported="false" />
         <receiver android:name=".feature.reminders.RescheduleReceiver" android:exported="true">
             <intent-filter>

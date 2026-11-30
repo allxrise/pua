@@ -20,7 +20,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import app.pua.PuaApp
+import app.pua.feature.gym.ExerciseDetailScreen
+import app.pua.feature.gym.ExercisePickerScreen
+import app.pua.feature.gym.GymScreen
+import app.pua.feature.gym.PersonalRecord
+import app.pua.feature.gym.PrDialog
+import app.pua.feature.gym.RoutineEditorScreen
+import app.pua.feature.gym.SessionScreen
 import app.pua.feature.notes.NoteEditorScreen
 import app.pua.feature.notes.NotesListScreen
 import app.pua.feature.reminders.PlaceEditorScreen
@@ -47,6 +59,10 @@ sealed interface Screen {
     data object More : Screen
     data object Places : Screen
     data class PlaceEditor(val id: Long?) : Screen
+    data class GymSession(val id: Long) : Screen
+    data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
+    data class RoutineEditor(val id: Long?) : Screen
+    data class ExerciseDetail(val id: Long) : Screen
 }
 
 private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
@@ -60,6 +76,8 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
 @Composable
 fun AppShell(app: PuaApp) {
     val backStack = remember { mutableStateListOf<Screen>(Screen.Notes) }
+    var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
+    val scope = rememberCoroutineScope()
     val current = backStack.last()
     val currentTab = Tab.entries.firstOrNull { it.root == backStack.first() }
     val showBar = Tab.entries.any { it.root == current }
@@ -120,10 +138,45 @@ fun AppShell(app: PuaApp) {
                         ),
                     )
                 }
-                entry<Screen.Gym> { ComingSoon("Gym", "Routines, live sessions, rest timer, PRs.") }
+                entry<Screen.Gym> {
+                    GymScreen(
+                        app.gym,
+                        onOpenSession = { open(Screen.GymSession(it)) },
+                        onEditRoutine = { open(Screen.RoutineEditor(it)) },
+                        onExercises = { open(Screen.ExercisePicker()) },
+                    )
+                }
+                entry<Screen.GymSession> { key ->
+                    SessionScreen(
+                        app.gym, app.restTimer, key.id,
+                        onAddExercise = { open(Screen.ExercisePicker(sessionId = key.id)) },
+                        onExercise = { open(Screen.ExerciseDetail(it)) },
+                        onBack = { back() },
+                        onFinished = { prs = it; back() },
+                    )
+                }
+                entry<Screen.ExercisePicker> { key ->
+                    ExercisePickerScreen(
+                        app.gym,
+                        title = if (key.sessionId == null && key.routineId == null) "Exercises" else "Add exercise",
+                        onPick = { exId ->
+                            when {
+                                key.sessionId != null -> scope.launch { app.gym.addExercise(key.sessionId, exId); back() }
+                                key.routineId != null -> scope.launch { app.gym.addToRoutine(key.routineId, exId); back() }
+                                else -> open(Screen.ExerciseDetail(exId))
+                            }
+                        },
+                        onBack = { back() },
+                    )
+                }
+                entry<Screen.RoutineEditor> { key ->
+                    RoutineEditorScreen(app.gym, key.id, onAddExercise = { open(Screen.ExercisePicker(routineId = it)) }, onBack = { back() })
+                }
+                entry<Screen.ExerciseDetail> { key -> ExerciseDetailScreen(app.gym, key.id, onBack = { back() }) }
             },
         )
     }
+    prs?.let { PrDialog(it, onDismiss = { prs = null }) }
 }
 
 @Composable
