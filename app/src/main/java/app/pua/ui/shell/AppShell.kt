@@ -29,6 +29,8 @@ import androidx.navigation3.ui.NavDisplay
 import app.pua.PuaApp
 import app.pua.feature.notes.NoteEditorScreen
 import app.pua.feature.notes.NotesListScreen
+import app.pua.feature.reminders.ReminderEditorScreen
+import app.pua.feature.reminders.RemindersScreen
 import app.pua.feature.settings.SettingsScreen
 
 sealed interface Screen {
@@ -37,6 +39,7 @@ sealed interface Screen {
     data object Reminders : Screen
     data object Gym : Screen
     data class NoteEditor(val name: String) : Screen
+    data class ReminderEditor(val id: Long?) : Screen
     data object Settings : Screen
 }
 
@@ -96,7 +99,8 @@ fun AppShell(app: PuaApp) {
                 }
                 entry<Screen.Settings> { SettingsScreen(app.settings, onBack = { back() }) }
                 entry<Screen.Today> { ComingSoon("Today", "Daily overview — after reminders and gym land.") }
-                entry<Screen.Reminders> { ComingSoon("Reminders", "Next phase: time-based, then location-based.") }
+                entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
+                entry<Screen.ReminderEditor> { key -> ReminderEditorScreen(app.reminders, key.id, onBack = { back() }) }
                 entry<Screen.Gym> { ComingSoon("Gym", "Routines, live sessions, rest timer, PRs.") }
             },
         )

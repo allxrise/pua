@@ -1,7 +1,10 @@
 package app.pua
 
 import android.app.Application
+import app.pua.data.PuaDatabase
 import app.pua.data.SettingsRepository
+import app.pua.feature.reminders.ReminderAlarms
+import app.pua.feature.reminders.RemindersRepository
 import app.pua.feature.notes.NotesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -14,10 +17,17 @@ class PuaApp : Application() {
         private set
     lateinit var notes: NotesRepository
         private set
+    lateinit var db: PuaDatabase
+        private set
+    lateinit var reminders: RemindersRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
         settings = SettingsRepository(this)
         notes = NotesRepository(filesDir.resolve("vault"), appScope)
+        db = PuaDatabase.create(this)
+        val alarms = ReminderAlarms(this).also { it.ensureChannel() }
+        reminders = RemindersRepository(db.reminders(), alarms)
     }
 }
