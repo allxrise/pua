@@ -6,7 +6,7 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="pua"
+        android:label="Pua"
         android:theme="@android:style/Theme.DeviceDefault">
         <!-- Companion to the phone app; not useful on its own. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
