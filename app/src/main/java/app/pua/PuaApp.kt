@@ -3,6 +3,7 @@ package app.pua
 import android.app.Application
 import app.pua.data.PuaDatabase
 import app.pua.data.SettingsRepository
+import app.pua.feature.backup.BackupManager
 import app.pua.feature.gym.GymRepository
 import app.pua.feature.habits.HabitsRepository
 import app.pua.feature.money.MoneyFormat
@@ -41,6 +42,8 @@ class PuaApp : Application() {
         private set
     lateinit var money: MoneyRepository
         private set
+    lateinit var backup: BackupManager
+        private set
     val defaultCurrency: String by lazy { MoneyFormat.defaultCurrency() }
 
     /** Actions requested from outside the UI (Quick Settings tile, widget, shortcuts). */
@@ -57,7 +60,20 @@ class PuaApp : Application() {
         restTimer = RestTimer(this)
         appScope.launch { gym.seedIfEmpty() }
         val inline = InlineReminderSync(db.inlineLinks(), reminders)
-        notes.onSaved = { name, body -> inline.sync(name, body) }
+        val index = db.noteIndex()
+        notes.onSaved = { name, body ->
+            index.delete(name); index.insert(name, body)
+            inline.sync(name, body)
+        }
+        notes.onDeleted = { name -> index.delete(name) }
+        appScope.launch {
+            // Rebuild the search index from the files (cheap; also picks up files changed elsewhere).
+            index.clear()
+            notes.readAll().forEach { (n, b) -> index.insert(n, b) }
+            // Alarms/geofences don't survive force-stops or restores: re-arm on every start.
+            reminders.rescheduleAll()
+        }
+        backup = BackupManager(this)
         habits = HabitsRepository(db.habits(), reminders)
         money = MoneyRepository(db.money(), reminders)
         // Keep the home-screen widget fresh while the process is alive.

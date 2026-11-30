@@ -99,6 +99,10 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
             }
         }
         refresh()
+        if (result != name) {
+            onDeleted?.invoke(name)
+            onSaved?.invoke(result, read(result))
+        }
         return result
     }
 

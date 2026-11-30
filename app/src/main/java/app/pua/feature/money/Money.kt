@@ -60,10 +60,14 @@ interface MoneyDao {
 }
 
 object MoneyFormat {
+    private val HOME_LOCALES = mapOf("TRY" to Locale.forLanguageTag("tr-TR"))
+
     fun format(minor: Long, currency: String): String {
         val cur = runCatching { Currency.getInstance(currency) }.getOrNull()
         val digits = cur?.defaultFractionDigits?.coerceAtLeast(0) ?: 2
-        val nf = NumberFormat.getCurrencyInstance(Locale.getDefault()).apply { cur?.let { this.currency = it } }
+        // Use the currency's home formatting when the device locale would only print its code (e.g. "TRY0.00").
+        val locale = HOME_LOCALES[currency] ?: Locale.getDefault()
+        val nf = NumberFormat.getCurrencyInstance(locale).apply { cur?.let { this.currency = it } }
         return nf.format(BigDecimal.valueOf(minor, digits))
     }
 

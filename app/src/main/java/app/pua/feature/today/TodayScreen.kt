@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +54,7 @@ fun TodayScreen(
     onOpenNote: (String) -> Unit,
     onOpenReminder: (Long?) -> Unit,
     onOpenSession: (Long) -> Unit,
+    onSearch: () -> Unit = {},
     showGym: Boolean = true,
     extraSections: List<TodaySection> = emptyList(),
 ) {
@@ -81,6 +83,11 @@ fun TodayScreen(
                 title = { Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))) },
                 scrollBehavior = scroll,
                 windowInsets = safeTopBarInsets(),
+                actions = {
+                    androidx.compose.material3.IconButton(onClick = onSearch) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, contentDescription = "Search")
+                    }
+                },
             )
         },
     ) { padding ->

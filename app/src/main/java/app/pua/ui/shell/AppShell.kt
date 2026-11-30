@@ -48,6 +48,9 @@ import app.pua.feature.reminders.ReminderEditorScreen
 import app.pua.feature.reminders.RemindersScreen
 import app.pua.feature.settings.SettingsScreen
 import app.pua.feature.today.TodayScreen
+import app.pua.feature.search.Hit
+import app.pua.feature.search.SearchScreen
+import app.pua.feature.backup.BackupScreen
 import app.pua.feature.today.habitsSection
 import app.pua.feature.today.moneySection
 import app.pua.feature.habits.HabitsScreen
@@ -75,6 +78,8 @@ sealed interface Screen {
     data class ExerciseDetail(val id: Long) : Screen
     data object Habits : Screen
     data object Money : Screen
+    data object Search : Screen
+    data object Backup : Screen
 }
 
 /** Modules that can be switched off in Settings (hidden from tabs, Today and More). */
@@ -163,6 +168,7 @@ fun AppShell(app: PuaApp) {
                         onOpenNote = { open(Screen.NoteEditor(it)) },
                         onOpenReminder = { open(Screen.ReminderEditor(it)) },
                         onOpenSession = { open(Screen.GymSession(it)) },
+                        onSearch = { open(Screen.Search) },
                         showGym = on(Modules.GYM),
                         extraSections = listOfNotNull(
                             if (on(Modules.HABITS)) habitsSection(app.habits) { open(Screen.Habits) } else null,
@@ -172,6 +178,25 @@ fun AppShell(app: PuaApp) {
                 }
                 entry<Screen.Habits> { HabitsScreen(app.habits, onBack = { back() }) }
                 entry<Screen.Money> { MoneyScreen(app.money, prefs.currency, onBack = { back() }) }
+                entry<Screen.Backup> { BackupScreen(app.backup, onBack = { back() }) }
+                entry<Screen.Search> {
+                    SearchScreen(
+                        app, prefs.currency,
+                        onOpen = { hit ->
+                            when (hit) {
+                                is Hit.Note -> open(Screen.NoteEditor(hit.title))
+                                is Hit.Reminder -> open(Screen.ReminderEditor(hit.id))
+                                is Hit.Exercise -> open(Screen.ExerciseDetail(hit.id))
+                                is Hit.Place -> open(Screen.PlaceEditor(hit.id))
+                                is Hit.Habit -> open(Screen.Habits)
+                                is Hit.Money -> open(Screen.Money)
+                            }
+                        },
+                        onNoteCreated = { open(Screen.NoteEditor(it)) },
+                        onSessionStarted = { open(Screen.GymSession(it)) },
+                        onBack = { back() },
+                    )
+                }
                 entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
                 entry<Screen.ReminderEditor> { key ->
                     ReminderEditorScreen(app.reminders, key.id, onBack = { back() }, onNewPlace = { open(Screen.PlaceEditor(null)) })
@@ -181,10 +206,12 @@ fun AppShell(app: PuaApp) {
                 entry<Screen.More> {
                     MoreScreen(
                         listOfNotNull(
+                            MoreEntry("Search & commands", "Find anything, or type remind… / spent… / habit…") { open(Screen.Search) },
                             if (on(Modules.HABITS)) MoreEntry("Habits", "Daily and weekly habits with streaks") { open(Screen.Habits) } else null,
                             if (on(Modules.MONEY)) MoreEntry("Money", "Expenses and subscriptions") { open(Screen.Money) } else null,
                             if (!on(Modules.GYM)) null else MoreEntry("Exercises", "Library and progress per exercise") { open(Screen.ExercisePicker()) },
                             MoreEntry("Places", "Saved places for location reminders") { open(Screen.Places) },
+                            MoreEntry("Backup", "Encrypted export and restore") { open(Screen.Backup) },
                             MoreEntry("Settings", "Touch area, modules, currency") { open(Screen.Settings) },
                         ),
                     )
