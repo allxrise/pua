@@ -133,18 +133,24 @@ fun <T : Any> StackHost(
         when {
             stack.size == prev.size + 1 && stack.dropLast(1) == prev -> {
                 mode = Mode.Push
-                t.snapTo(0f)
-                t.animateTo(1f, tween(POST_COMMIT_MS, easing = LinearEasing))
-                mode = Mode.Idle
+                try {
+                    t.snapTo(0f)
+                    t.animateTo(1f, tween(POST_COMMIT_MS, easing = LinearEasing))
+                } finally {
+                    if (mode == Mode.Push) mode = Mode.Idle // never leave a stale mode behind if interrupted
+                }
             }
             stack.size == prev.size - 1 && prev.dropLast(1) == stack -> {
                 if (skipPopAnimation) { skipPopAnimation = false; return@LaunchedEffect }
                 leaving = keyOf(prev.lastIndex, prev.last()) to prev.last()
                 mode = Mode.Pop
-                t.snapTo(0f)
-                t.animateTo(1f, tween(POST_COMMIT_MS, easing = LinearEasing))
-                leaving = null
-                mode = Mode.Idle
+                try {
+                    t.snapTo(0f)
+                    t.animateTo(1f, tween(POST_COMMIT_MS, easing = LinearEasing))
+                } finally {
+                    leaving = null
+                    if (mode == Mode.Pop) mode = Mode.Idle
+                }
             }
             else -> { mode = Mode.Idle; leaving = null }
         }
@@ -190,7 +196,8 @@ fun <T : Any> StackHost(
             clip = card
         }
 
-        PredictiveBackHandler(enabled = stack.size > 1 && (mode == Mode.Idle || mode == Mode.Cancel)) { events ->
+        // Must stay enabled for the whole gesture: disabling it mid-gesture makes the system drop the back.
+        PredictiveBackHandler(enabled = stack.size > 1) { events ->
             mode = Mode.Gesture
             progress.snapTo(0f)
             var started = false
