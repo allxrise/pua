@@ -11,6 +11,8 @@ coroutines = "1.11.0"
 junit = "4.13.2"
 room = "2.8.4"
 ksp = "2.3.13"
+playLocation = "21.4.0"
+osmdroid = "6.1.20"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -31,6 +33,9 @@ compose-material-icons-core = { module = "androidx.compose.material:material-ico
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

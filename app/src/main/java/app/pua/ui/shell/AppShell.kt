@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,6 +30,8 @@ import androidx.navigation3.ui.NavDisplay
 import app.pua.PuaApp
 import app.pua.feature.notes.NoteEditorScreen
 import app.pua.feature.notes.NotesListScreen
+import app.pua.feature.reminders.PlaceEditorScreen
+import app.pua.feature.reminders.PlacesScreen
 import app.pua.feature.reminders.ReminderEditorScreen
 import app.pua.feature.reminders.RemindersScreen
 import app.pua.feature.settings.SettingsScreen
@@ -41,6 +44,9 @@ sealed interface Screen {
     data class NoteEditor(val name: String) : Screen
     data class ReminderEditor(val id: Long?) : Screen
     data object Settings : Screen
+    data object More : Screen
+    data object Places : Screen
+    data class PlaceEditor(val id: Long?) : Screen
 }
 
 private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
@@ -48,6 +54,7 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
     Notes(Screen.Notes, "Notes", Icons.Filled.Edit),
     Reminders(Screen.Reminders, "Reminders", Icons.Filled.Notifications),
     Gym(Screen.Gym, "Gym", Icons.Filled.Favorite),
+    More(Screen.More, "More", Icons.Filled.Menu),
 }
 
 @Composable
@@ -100,7 +107,19 @@ fun AppShell(app: PuaApp) {
                 entry<Screen.Settings> { SettingsScreen(app.settings, onBack = { back() }) }
                 entry<Screen.Today> { ComingSoon("Today", "Daily overview — after reminders and gym land.") }
                 entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
-                entry<Screen.ReminderEditor> { key -> ReminderEditorScreen(app.reminders, key.id, onBack = { back() }) }
+                entry<Screen.ReminderEditor> { key ->
+                    ReminderEditorScreen(app.reminders, key.id, onBack = { back() }, onNewPlace = { open(Screen.PlaceEditor(null)) })
+                }
+                entry<Screen.Places> { PlacesScreen(app.reminders, onOpen = { open(Screen.PlaceEditor(it)) }, onBack = { back() }) }
+                entry<Screen.PlaceEditor> { key -> PlaceEditorScreen(app.reminders, key.id, onBack = { back() }) }
+                entry<Screen.More> {
+                    MoreScreen(
+                        listOf(
+                            MoreEntry("Places", "Saved places for location reminders") { open(Screen.Places) },
+                            MoreEntry("Settings", "Touch area and app options") { open(Screen.Settings) },
+                        ),
+                    )
+                }
                 entry<Screen.Gym> { ComingSoon("Gym", "Routines, live sessions, rest timer, PRs.") }
             },
         )

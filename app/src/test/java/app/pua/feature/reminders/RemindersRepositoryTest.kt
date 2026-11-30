@@ -21,12 +21,28 @@ private class FakeDao : ReminderDao {
     override suspend fun delete(reminder: Reminder) { rows.remove(reminder.id) }
 }
 
+private class FakePlaces : PlaceDao {
+    val rows = linkedMapOf<Long, Place>()
+    private var nextId = 1L
+    override fun observeAll(): Flow<List<Place>> = MutableStateFlow(rows.values.toList())
+    override suspend fun all() = rows.values.toList()
+    override suspend fun get(id: Long) = rows[id]
+    override suspend fun upsert(place: Place): Long =
+        if (place.id == 0L) nextId++.also { rows[it] = place.copy(id = it) } else { rows[place.id] = place; -1 }
+    override suspend fun delete(place: Place) { rows.remove(place.id) }
+    override suspend fun activeReminderCount(id: Long) = 0
+}
+
 private class FakeEffects : ReminderEffects {
     val scheduled = mutableMapOf<Long, Long>()
+    val fences = mutableSetOf<Long>()
     val notified = mutableListOf<Pair<Long, Long>>()
-    override fun schedule(r: Reminder) { r.nextAlarmAt()?.let { scheduled[r.id] = it } ?: scheduled.remove(r.id) }
-    override fun cancel(id: Long) { scheduled.remove(id) }
-    override fun notify(r: Reminder, occurrenceAt: Long) { notified += r.id to occurrenceAt }
+    override fun schedule(r: Reminder, place: Place?) {
+        r.nextAlarmAt()?.let { scheduled[r.id] = it } ?: scheduled.remove(r.id)
+        if (r.wantsGeofence() && place != null) fences += r.id else fences -= r.id
+    }
+    override fun cancel(id: Long) { scheduled.remove(id); fences -= id }
+    override fun notify(r: Reminder, occurrenceAt: Long, place: Place?) { notified += r.id to occurrenceAt }
     override fun dismiss(id: Long) {}
 }
 
@@ -37,7 +53,8 @@ class RemindersRepositoryTest {
     private var now = ms("2026-12-01T08:00")
     private val dao = FakeDao()
     private val fx = FakeEffects()
-    private val repo = RemindersRepository(dao, fx) { now }
+    private val places = FakePlaces()
+    private val repo = RemindersRepository(dao, places, fx) { now }
 
     @Test fun oneOffFiresOnceAndStaysOpenUntilDone() = runBlocking {
         val id = repo.save(Reminder(title = "Call", dueAt = ms("2026-12-01T09:00")))
@@ -87,5 +104,37 @@ class RemindersRepositoryTest {
         fx.scheduled.clear() // simulate reboot
         now = ms("2026-12-01T12:00"); repo.rescheduleAll()
         assertEquals("past alarm is set so it fires immediately", ms("2026-12-01T09:00"), fx.scheduled[id])
+    }
+
+    @Test fun oneOffPlaceReminderFiresOnceThenDisarms() = runBlocking {
+        val home = repo.savePlace(Place(name = "Home", lat = 41.0, lng = 29.0))
+        val id = repo.save(Reminder(title = "Take out trash", dueAt = now, placeId = home, placeEvent = PlaceEvent.ENTER))
+        assertTrue(id in fx.fences)
+        assertNull("place reminders never set time alarms", fx.scheduled[id])
+
+        repo.fireAtPlace(id)
+        assertEquals(1, fx.notified.size)
+        assertTrue("one-off disarms after firing", id !in fx.fences)
+        repo.fireAtPlace(id)
+        assertEquals("no second notification", 1, fx.notified.size)
+    }
+
+    @Test fun repeatingPlaceReminderDebouncesJitter() = runBlocking {
+        val gym = repo.savePlace(Place(name = "Gym", lat = 41.0, lng = 29.0))
+        val id = repo.save(Reminder(title = "Log workout", dueAt = now, placeId = gym, placeEvent = PlaceEvent.ENTER, placeRepeat = true))
+        repo.fireAtPlace(id)
+        now += 60_000; repo.fireAtPlace(id)
+        assertEquals("re-entry within 5 min ignored", 1, fx.notified.size)
+        now += 10 * 60_000; repo.fireAtPlace(id)
+        assertEquals(2, fx.notified.size)
+        assertTrue("still armed", id in fx.fences)
+    }
+
+    @Test fun deletingPlaceRemovesItsReminders() = runBlocking {
+        val p = repo.savePlace(Place(name = "Office", lat = 1.0, lng = 2.0))
+        val id = repo.save(Reminder(title = "x", dueAt = now, placeId = p, placeEvent = PlaceEvent.EXIT))
+        repo.deletePlace(places.rows[p]!!)
+        assertNull(dao.rows[id])
+        assertTrue(id !in fx.fences)
     }
 }

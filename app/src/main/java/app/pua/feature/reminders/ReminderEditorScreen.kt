@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +77,7 @@ fun ReminderEditorScreen(
     repo: RemindersRepository,
     reminderId: Long?,
     onBack: () -> Unit,
+    onNewPlace: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -89,6 +91,20 @@ fun ReminderEditorScreen(
     var interval by remember { mutableIntStateOf(1) }
     var weekdays by remember { mutableIntStateOf(0) }
     var existing by remember { mutableStateOf<Reminder?>(null) }
+    var atPlace by remember { mutableStateOf(false) }
+    var placeId by remember { mutableStateOf<Long?>(null) }
+    var placeEvent by remember { mutableStateOf(PlaceEvent.ENTER) }
+    var placeRepeat by remember { mutableStateOf(false) }
+    val places by repo.places.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Coming back from "New place": select the place that was just created.
+    var knownPlaceIds by remember { mutableStateOf<Set<Long>?>(null) }
+    LaunchedEffect(places) {
+        val ids = places.map { it.id }.toSet()
+        val known = knownPlaceIds
+        if (known != null) (ids - known).maxOrNull()?.let { placeId = it; atPlace = true }
+        knownPlaceIds = ids
+        if (placeId != null && placeId !in ids) placeId = null
+    }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val titleFocus = remember { FocusRequester() }
@@ -111,6 +127,10 @@ fun ReminderEditorScreen(
             Repeat.MONTHLY -> RepeatChoice.Monthly
             Repeat.YEARLY -> RepeatChoice.Yearly
         }
+        atPlace = r.isPlace
+        placeId = r.placeId
+        placeEvent = r.placeEvent ?: PlaceEvent.ENTER
+        placeRepeat = r.placeRepeat
     }
 
     fun setWhen(t: LocalDateTime) {
@@ -137,7 +157,21 @@ fun ReminderEditorScreen(
             RepeatChoice.Yearly -> Repeat.YEARLY to 0
         }
         val base = existing ?: Reminder(title = "", dueAt = 0)
+        if (atPlace) {
+            val pid = placeId ?: return
+            val r = base.copy(
+                title = title.text.toString().trim(),
+                details = details.text.toString().trim(),
+                dueAt = System.currentTimeMillis(),
+                repeat = Repeat.NONE, repeatInterval = 1, weekdays = 0,
+                placeId = pid, placeEvent = placeEvent, placeRepeat = placeRepeat,
+                done = false, completedAt = null,
+            )
+            scope.launch { repo.save(r); onBack() }
+            return
+        }
         val r = base.copy(
+            placeId = null, placeEvent = null, placeRepeat = false,
             title = title.text.toString().trim(),
             details = details.text.toString().trim(),
             dueAt = Recurrence.toEpoch(dueAt),
@@ -172,7 +206,7 @@ fun ReminderEditorScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Button(onClick = ::save, enabled = title.text.isNotBlank()) { Text("Save") }
+                    Button(onClick = ::save, enabled = title.text.isNotBlank() && (!atPlace || placeId != null)) { Text("Save") }
                     if (existing != null) {
                         OutlinedButton(onClick = { confirmDelete = true }) { Text("Delete") }
                     }
@@ -196,6 +230,25 @@ fun ReminderEditorScreen(
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !atPlace, onClick = { atPlace = false }, label = { Text("At a time") })
+                FilterChip(selected = atPlace, onClick = { atPlace = true }, label = { Text("At a place") })
+            }
+
+            if (atPlace) {
+                PlaceSection(
+                    places = places,
+                    selected = placeId,
+                    onSelect = { placeId = it },
+                    event = placeEvent,
+                    onEvent = { placeEvent = it },
+                    everyTime = placeRepeat,
+                    onEveryTime = { placeRepeat = it },
+                    onNewPlace = onNewPlace,
+                )
+                return@Column
+            }
 
             SectionLabel("Quick pick")
             QuickPicks(onPick = ::setWhen)
@@ -355,4 +408,32 @@ private fun StepButton(label: String, onClick: () -> Unit) {
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) { Text(label) }
+}
+
+@Composable
+private fun PlaceSection(
+    places: List<Place>,
+    selected: Long?,
+    onSelect: (Long) -> Unit,
+    event: PlaceEvent,
+    onEvent: (PlaceEvent) -> Unit,
+    everyTime: Boolean,
+    onEveryTime: (Boolean) -> Unit,
+    onNewPlace: () -> Unit,
+) {
+    LocationPermissionCard()
+    SectionLabel("Place")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        places.forEach { p -> FilterChip(selected = p.id == selected, onClick = { onSelect(p.id) }, label = { Text(p.name) }) }
+        SuggestionChip(onClick = onNewPlace, label = { Text("+ New place") })
+    }
+    SectionLabel("When")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = event == PlaceEvent.ENTER, onClick = { onEvent(PlaceEvent.ENTER) }, label = { Text("I arrive") })
+        FilterChip(selected = event == PlaceEvent.EXIT, onClick = { onEvent(PlaceEvent.EXIT) }, label = { Text("I leave") })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.material3.Switch(checked = everyTime, onCheckedChange = onEveryTime)
+        Text("Every time (otherwise just once)", style = MaterialTheme.typography.bodyLarge)
+    }
 }

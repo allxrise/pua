@@ -47,6 +47,9 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    implementation(libs.play.services.location)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.osmdroid)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

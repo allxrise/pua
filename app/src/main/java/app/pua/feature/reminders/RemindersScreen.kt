@@ -39,7 +39,7 @@ import app.pua.ui.touch.safeTopBarInsets
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-private enum class Section(val title: String) { Overdue("Overdue"), Today("Today"), Upcoming("Upcoming"), Done("Done") }
+private enum class Section(val title: String) { Overdue("Overdue"), Today("Today"), Upcoming("Upcoming"), Places("At a place"), Done("Done") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +48,8 @@ fun RemindersScreen(
     onOpen: (Long?) -> Unit,
 ) {
     val reminders by repo.all.collectAsStateWithLifecycle(initialValue = emptyList())
+    val places by repo.places.collectAsStateWithLifecycle(initialValue = emptyList())
+    val placeNames = remember(places) { places.associate { it.id to it.name } }
     val scope = rememberCoroutineScope()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -57,6 +59,7 @@ fun RemindersScreen(
         reminders.groupBy { r ->
             when {
                 r.done -> Section.Done
+                r.isPlace && r.snoozedUntil == null -> Section.Places
                 r.dueAt < now -> Section.Overdue
                 r.dueAt < endOfToday -> Section.Today
                 else -> Section.Upcoming
@@ -107,6 +110,7 @@ fun RemindersScreen(
                     ReminderRow(
                         r,
                         overdue = section == Section.Overdue,
+                        placeName = r.placeId?.let { placeNames[it] },
                         onToggle = { scope.launch { repo.toggleDone(r) } },
                         onClick = { onOpen(r.id) },
                         modifier = Modifier.animateItem(),
@@ -119,7 +123,7 @@ fun RemindersScreen(
 
 /** Checkbox first: it's the most-used control and must be on the reachable side. */
 @Composable
-private fun ReminderRow(r: Reminder, overdue: Boolean, onToggle: () -> Unit, onClick: () -> Unit, modifier: Modifier) {
+private fun ReminderRow(r: Reminder, overdue: Boolean, placeName: String?, onToggle: () -> Unit, onClick: () -> Unit, modifier: Modifier) {
     ElevatedCard(shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
@@ -135,10 +139,14 @@ private fun ReminderRow(r: Reminder, overdue: Boolean, onToggle: () -> Unit, onC
                     textDecoration = if (r.done) TextDecoration.LineThrough else null,
                 )
                 val due = ReminderFormat.due(Recurrence.toLocal(r.snoozedUntil ?: r.dueAt))
-                val meta = listOfNotNull(
-                    if (r.snoozedUntil != null) "Snoozed → $due" else due,
-                    ReminderFormat.repeat(r),
-                ).joinToString(" · ")
+                val meta = when {
+                    r.snoozedUntil != null -> "Snoozed → $due"
+                    r.isPlace -> listOfNotNull(
+                        (if (r.placeEvent == PlaceEvent.EXIT) "Leaving " else "Arriving at ") + (placeName ?: "?"),
+                        if (r.placeRepeat) "every time" else null,
+                    ).joinToString(" · ")
+                    else -> listOfNotNull(due, ReminderFormat.repeat(r)).joinToString(" · ")
+                }
                 Text(
                     meta,
                     style = MaterialTheme.typography.bodyMedium,

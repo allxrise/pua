@@ -15,20 +15,23 @@ import java.util.Date
 
 /** Side effects of reminder state changes. Interface so the repository logic is unit-testable. */
 interface ReminderEffects {
-    fun schedule(r: Reminder)
+    /** Arms (or disarms) everything this reminder needs: its alarm and, for place reminders, its geofence. */
+    fun schedule(r: Reminder, place: Place? = null)
     fun cancel(id: Long)
-    fun notify(r: Reminder, occurrenceAt: Long)
+    fun notify(r: Reminder, occurrenceAt: Long, place: Place? = null)
     fun dismiss(id: Long)
 }
 
 /** Thin wrapper over AlarmManager + notifications. One alarm and one notification per reminder id. */
 class ReminderAlarms(private val context: Context) : ReminderEffects {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
+    private val geofencer = Geofencer(context)
 
-    override fun schedule(r: Reminder) {
+    override fun schedule(r: Reminder, place: Place?) {
+        if (r.wantsGeofence() && place != null) geofencer.register(r, place) else geofencer.unregister(r.id)
         val at = r.nextAlarmAt()
         if (at == null) {
-            cancel(r.id)
+            alarmManager.cancel(firePending(r.id))
             return
         }
         // USE_EXACT_ALARM is granted at install for reminder apps on Android 13+.
@@ -42,6 +45,7 @@ class ReminderAlarms(private val context: Context) : ReminderEffects {
 
     override fun cancel(id: Long) {
         alarmManager.cancel(firePending(id))
+        geofencer.unregister(id)
     }
 
     private fun firePending(id: Long): PendingIntent = PendingIntent.getBroadcast(
@@ -70,7 +74,7 @@ class ReminderAlarms(private val context: Context) : ReminderEffects {
      * Action order matters on this phone: the leftmost actions are the reachable ones, so the
      * most-used action (Done) comes first.
      */
-    override fun notify(r: Reminder, occurrenceAt: Long) {
+    override fun notify(r: Reminder, occurrenceAt: Long, place: Place?) {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
         val open = PendingIntent.getActivity(
@@ -79,7 +83,11 @@ class ReminderAlarms(private val context: Context) : ReminderEffects {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(occurrenceAt))
+        val time = when {
+            place != null && r.placeEvent == PlaceEvent.EXIT -> "Leaving ${place.name}"
+            place != null -> "At ${place.name}"
+            else -> DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(occurrenceAt))
+        }
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(r.title)

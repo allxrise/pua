@@ -28,6 +28,6 @@ class PuaApp : Application() {
         notes = NotesRepository(filesDir.resolve("vault"), appScope)
         db = PuaDatabase.create(this)
         val alarms = ReminderAlarms(this).also { it.ensureChannel() }
-        reminders = RemindersRepository(db.reminders(), alarms)
+        reminders = RemindersRepository(db.reminders(), db.places(), alarms)
     }
 }
