@@ -16,12 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,7 +50,6 @@ import java.util.Date
 fun NotesListScreen(
     repo: NotesRepository,
     onOpen: (String) -> Unit,
-    onSettings: () -> Unit,
 ) {
     val notes by repo.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -71,9 +68,6 @@ fun NotesListScreen(
         topBar = {
             LargeTopAppBar(
                 title = { Text("Notes") },
-                actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
-                },
                 scrollBehavior = scroll,
                 windowInsets = safeTopBarInsets(),
             )

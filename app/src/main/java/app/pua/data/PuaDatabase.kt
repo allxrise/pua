@@ -12,6 +12,8 @@ import app.pua.feature.gym.Routine
 import app.pua.feature.gym.RoutineItem
 import app.pua.feature.gym.SetEntry
 import app.pua.feature.gym.WorkoutSession
+import app.pua.feature.notes.InlineLink
+import app.pua.feature.notes.InlineLinkDao
 import app.pua.feature.reminders.Place
 import app.pua.feature.reminders.PlaceDao
 import app.pua.feature.reminders.Reminder
@@ -22,16 +24,18 @@ import app.pua.feature.reminders.ReminderDao
     entities = [
         Reminder::class, Place::class,
         Exercise::class, Routine::class, RoutineItem::class, WorkoutSession::class, SetEntry::class,
+        InlineLink::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class PuaDatabase : RoomDatabase() {
     abstract fun reminders(): ReminderDao
     abstract fun places(): PlaceDao
     abstract fun gym(): GymDao
+    abstract fun inlineLinks(): InlineLinkDao
 
     companion object {
         fun create(context: Context): PuaDatabase =

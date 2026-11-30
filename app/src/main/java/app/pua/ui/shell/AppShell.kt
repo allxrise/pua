@@ -47,6 +47,7 @@ import app.pua.feature.reminders.PlacesScreen
 import app.pua.feature.reminders.ReminderEditorScreen
 import app.pua.feature.reminders.RemindersScreen
 import app.pua.feature.settings.SettingsScreen
+import app.pua.feature.today.TodayScreen
 
 sealed interface Screen {
     data object Today : Screen
@@ -75,7 +76,7 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
 
 @Composable
 fun AppShell(app: PuaApp) {
-    val backStack = remember { mutableStateListOf<Screen>(Screen.Notes) }
+    val backStack = remember { mutableStateListOf<Screen>(Screen.Today) }
     var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
     val scope = rememberCoroutineScope()
     val current = backStack.last()
@@ -116,14 +117,20 @@ fun AppShell(app: PuaApp) {
                     NotesListScreen(
                         repo = app.notes,
                         onOpen = { open(Screen.NoteEditor(it)) },
-                        onSettings = { open(Screen.Settings) },
                     )
                 }
                 entry<Screen.NoteEditor> { key ->
                     NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() })
                 }
                 entry<Screen.Settings> { SettingsScreen(app.settings, onBack = { back() }) }
-                entry<Screen.Today> { ComingSoon("Today", "Daily overview — after reminders and gym land.") }
+                entry<Screen.Today> {
+                    TodayScreen(
+                        app,
+                        onOpenNote = { open(Screen.NoteEditor(it)) },
+                        onOpenReminder = { open(Screen.ReminderEditor(it)) },
+                        onOpenSession = { open(Screen.GymSession(it)) },
+                    )
+                }
                 entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
                 entry<Screen.ReminderEditor> { key ->
                     ReminderEditorScreen(app.reminders, key.id, onBack = { back() }, onNewPlace = { open(Screen.PlaceEditor(null)) })
@@ -177,15 +184,4 @@ fun AppShell(app: PuaApp) {
         )
     }
     prs?.let { PrDialog(it, onDismiss = { prs = null }) }
-}
-
-@Composable
-private fun ComingSoon(title: String, body: String) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-    ) {
-        Text(title, style = MaterialTheme.typography.displaySmall)
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }

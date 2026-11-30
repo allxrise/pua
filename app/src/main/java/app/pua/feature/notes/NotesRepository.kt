@@ -24,6 +24,10 @@ data class NoteSummary(
  * layered on top for app-wide search later.
  */
 class NotesRepository(private val vault: File, scope: CoroutineScope) {
+    /** Called after every save (inline reminders, search index). */
+    var onSaved: (suspend (name: String, body: String) -> Unit)? = null
+    var onDeleted: (suspend (name: String) -> Unit)? = null
+
     private val mutex = Mutex()
     private val _notes = MutableStateFlow<List<NoteSummary>>(emptyList())
     val notes: StateFlow<List<NoteSummary>> = _notes.asStateFlow()
@@ -59,6 +63,26 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
             withContext(Dispatchers.IO) { fileOf(name).writeText(body) }
         }
         refresh()
+        onSaved?.invoke(name, body)
+    }
+
+    suspend fun exists(name: String): Boolean = withContext(Dispatchers.IO) { fileOf(name).exists() }
+
+    /** Creates [name] with [template] unless it already exists. */
+    suspend fun ensure(name: String, template: String) {
+        val created = mutex.withLock {
+            withContext(Dispatchers.IO) {
+                vault.mkdirs()
+                val f = fileOf(name)
+                if (f.exists()) false else { f.writeText(template); true }
+            }
+        }
+        if (created) refresh()
+    }
+
+    /** All notes with their bodies (for indexing). */
+    suspend fun readAll(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        vault.listFiles { f -> f.isFile && f.extension == "md" }.orEmpty().map { it.nameWithoutExtension to it.readText() }
     }
 
     /**
@@ -81,6 +105,7 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
     suspend fun delete(name: String) {
         mutex.withLock { withContext(Dispatchers.IO) { fileOf(name).delete() } }
         refresh()
+        onDeleted?.invoke(name)
     }
 
     private fun fileOf(name: String) = vault.resolve("$name.md")

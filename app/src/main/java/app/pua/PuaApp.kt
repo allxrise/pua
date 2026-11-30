@@ -4,6 +4,7 @@ import android.app.Application
 import app.pua.data.PuaDatabase
 import app.pua.data.SettingsRepository
 import app.pua.feature.gym.GymRepository
+import app.pua.feature.notes.InlineReminderSync
 import app.pua.feature.gym.RestTimer
 import app.pua.feature.reminders.ReminderAlarms
 import app.pua.feature.reminders.RemindersRepository
@@ -39,5 +40,7 @@ class PuaApp : Application() {
         gym = GymRepository(db.gym())
         restTimer = RestTimer(this)
         appScope.launch { gym.seedIfEmpty() }
+        val inline = InlineReminderSync(db.inlineLinks(), reminders)
+        notes.onSaved = { name, body -> inline.sync(name, body) }
     }
 }
