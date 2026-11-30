@@ -23,6 +23,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -32,6 +33,22 @@
         </activity>
 
         <receiver android:name=".feature.reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".feature.widget.TodayWidgetReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget_info" />
+        </receiver>
+        <service
+            android:name=".feature.widget.QuickNoteTile"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/tile_quick_note"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver android:name=".feature.gym.RestTimerReceiver" android:exported="false" />
         <receiver android:name=".feature.reminders.GeofenceReceiver" android:exported="false" />
         <receiver android:name=".feature.reminders.RescheduleReceiver" android:exported="true">

@@ -32,6 +32,8 @@ data class TouchZone(
 }
 
 class SettingsRepository(private val context: Context) {
+    internal val store get() = context.dataStore
+
     private object Keys {
         val zoneEnabled = booleanPreferencesKey("touch_zone_enabled")
         val deadFraction = floatPreferencesKey("touch_zone_dead_fraction")
@@ -61,4 +63,23 @@ class SettingsRepository(private val context: Context) {
             p[Keys.debugTint] = next.debugTint
         }
     }
+}
+
+/** App-wide preferences that aren't about the touch zone. */
+data class AppPrefs(
+    val currency: String,
+    val hiddenModules: Set<String> = emptySet(),
+)
+
+private val currencyKey = androidx.datastore.preferences.core.stringPreferencesKey("currency")
+private val hiddenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("hidden_modules")
+
+fun SettingsRepository.prefs(defaultCurrency: String): Flow<AppPrefs> = store.data.map {
+    AppPrefs(it[currencyKey] ?: defaultCurrency, it[hiddenKey].orEmpty())
+}
+
+suspend fun SettingsRepository.setCurrency(code: String) { store.edit { it[currencyKey] = code } }
+
+suspend fun SettingsRepository.setModuleVisible(module: String, visible: Boolean) {
+    store.edit { p -> p[hiddenKey] = p[hiddenKey].orEmpty().let { if (visible) it - module else it + module } }
 }

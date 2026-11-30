@@ -34,13 +34,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pua.data.SettingsRepository
 import app.pua.data.TouchZone
+import app.pua.data.AppPrefs
+import app.pua.data.prefs
+import app.pua.data.setCurrency
+import app.pua.data.setModuleVisible
+import app.pua.ui.shell.Modules
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import app.pua.ui.touch.TouchMapDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
+fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, onBack: () -> Unit) {
+    val prefs by settings.prefs(defaultCurrency).collectAsStateWithLifecycle(initialValue = AppPrefs(defaultCurrency))
     val zone by settings.touchZone.collectAsStateWithLifecycle(initialValue = TouchZone())
     val scope = rememberCoroutineScope()
     var calibrating by remember { mutableStateOf(false) }
@@ -81,6 +89,18 @@ fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
                 SwitchRow("Show clock in the dead strip", zone.showRail) { v -> update { it.copy(showRail = v) } }
             }
             SwitchRow("Tint the dead strip (debug)", zone.debugTint) { v -> update { it.copy(debugTint = v) } }
+
+            Text("Modules", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Modules.all.forEach { (key, label) ->
+                SwitchRow(label, key !in prefs.hiddenModules) { v -> scope.launch { settings.setModuleVisible(key, v) } }
+            }
+
+            Text("Currency", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(defaultCurrency) + listOf("TRY", "USD", "EUR", "GBP")).distinct().forEach { c ->
+                    FilterChip(selected = prefs.currency == c, onClick = { scope.launch { settings.setCurrency(c) } }, label = { Text(c) })
+                }
+            }
         }
     }
 

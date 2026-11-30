@@ -4,6 +4,13 @@ import android.app.Application
 import app.pua.data.PuaDatabase
 import app.pua.data.SettingsRepository
 import app.pua.feature.gym.GymRepository
+import app.pua.feature.habits.HabitsRepository
+import app.pua.feature.money.MoneyFormat
+import app.pua.feature.money.MoneyRepository
+import app.pua.feature.widget.TodayWidget
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import app.pua.feature.notes.InlineReminderSync
 import app.pua.feature.gym.RestTimer
 import app.pua.feature.reminders.ReminderAlarms
@@ -15,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 
 /** Manual DI: app-wide singletons live here. Swap for Hilt/Koin if it ever grows enough to need it. */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class PuaApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     lateinit var settings: SettingsRepository
@@ -29,6 +37,14 @@ class PuaApp : Application() {
         private set
     lateinit var restTimer: RestTimer
         private set
+    lateinit var habits: HabitsRepository
+        private set
+    lateinit var money: MoneyRepository
+        private set
+    val defaultCurrency: String by lazy { MoneyFormat.defaultCurrency() }
+
+    /** Actions requested from outside the UI (Quick Settings tile, widget, shortcuts). */
+    val launchActions = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 4)
 
     override fun onCreate() {
         super.onCreate()
@@ -42,5 +58,13 @@ class PuaApp : Application() {
         appScope.launch { gym.seedIfEmpty() }
         val inline = InlineReminderSync(db.inlineLinks(), reminders)
         notes.onSaved = { name, body -> inline.sync(name, body) }
+        habits = HabitsRepository(db.habits(), reminders)
+        money = MoneyRepository(db.money(), reminders)
+        // Keep the home-screen widget fresh while the process is alive.
+        appScope.launch {
+            combine(reminders.all, habits.habits, habits.checksSince(java.time.LocalDate.now())) { _, _, _ -> }
+                .debounce(1000)
+                .collect { TodayWidget.refresh(this@PuaApp) }
+        }
     }
 }

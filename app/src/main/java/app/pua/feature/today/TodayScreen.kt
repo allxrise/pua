@@ -53,6 +53,7 @@ fun TodayScreen(
     onOpenNote: (String) -> Unit,
     onOpenReminder: (Long?) -> Unit,
     onOpenSession: (Long) -> Unit,
+    showGym: Boolean = true,
     extraSections: List<TodaySection> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
@@ -114,7 +115,7 @@ fun TodayScreen(
                     FilledTonalButton(onClick = { onOpenReminder(null) }) { Text("+ Reminder") }
                 }
             }
-            item {
+            if (showGym) item {
                 Section("Gym") {
                     val a = active
                     if (a != null) {

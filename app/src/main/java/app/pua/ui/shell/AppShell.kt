@@ -48,6 +48,15 @@ import app.pua.feature.reminders.ReminderEditorScreen
 import app.pua.feature.reminders.RemindersScreen
 import app.pua.feature.settings.SettingsScreen
 import app.pua.feature.today.TodayScreen
+import app.pua.feature.today.habitsSection
+import app.pua.feature.today.moneySection
+import app.pua.feature.habits.HabitsScreen
+import app.pua.feature.money.MoneyScreen
+import app.pua.feature.widget.TodayWidget
+import app.pua.data.AppPrefs
+import app.pua.data.prefs
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 sealed interface Screen {
     data object Today : Screen
@@ -64,6 +73,16 @@ sealed interface Screen {
     data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
     data class RoutineEditor(val id: Long?) : Screen
     data class ExerciseDetail(val id: Long) : Screen
+    data object Habits : Screen
+    data object Money : Screen
+}
+
+/** Modules that can be switched off in Settings (hidden from tabs, Today and More). */
+object Modules {
+    const val GYM = "gym"
+    const val HABITS = "habits"
+    const val MONEY = "money"
+    val all = listOf(GYM to "Gym", HABITS to "Habits", MONEY to "Money")
 }
 
 private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
@@ -80,17 +99,32 @@ fun AppShell(app: PuaApp) {
     var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
     val scope = rememberCoroutineScope()
     val current = backStack.last()
-    val currentTab = Tab.entries.firstOrNull { it.root == backStack.first() }
-    val showBar = Tab.entries.any { it.root == current }
+    val prefs by app.settings.prefs(app.defaultCurrency).collectAsStateWithLifecycle(initialValue = AppPrefs(app.defaultCurrency))
+    fun on(module: String) = module !in prefs.hiddenModules
+    val tabs = Tab.entries.filter { it != Tab.Gym || on(Modules.GYM) }
+    val currentTab = tabs.firstOrNull { it.root == backStack.first() }
+    val showBar = tabs.any { it.root == current }
 
     fun open(screen: Screen) { backStack.add(screen) }
     fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
+    // Quick Settings tile / widget actions.
+    LaunchedEffect(Unit) {
+        app.launchActions.collect { action ->
+            when (action) {
+                TodayWidget.ACTION_NEW_NOTE -> open(Screen.NoteEditor(app.notes.create()))
+                TodayWidget.ACTION_NEW_REMINDER -> open(Screen.ReminderEditor(null))
+            }
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            app.launchActions.resetReplayCache()
+        }
+    }
 
     Scaffold(
         bottomBar = {
             if (showBar) {
                 NavigationBar(windowInsets = safeNavBarInsets()) {
-                    Tab.entries.forEach { tab ->
+                    tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = tab == currentTab,
                             onClick = {
@@ -122,15 +156,22 @@ fun AppShell(app: PuaApp) {
                 entry<Screen.NoteEditor> { key ->
                     NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() })
                 }
-                entry<Screen.Settings> { SettingsScreen(app.settings, onBack = { back() }) }
+                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, onBack = { back() }) }
                 entry<Screen.Today> {
                     TodayScreen(
                         app,
                         onOpenNote = { open(Screen.NoteEditor(it)) },
                         onOpenReminder = { open(Screen.ReminderEditor(it)) },
                         onOpenSession = { open(Screen.GymSession(it)) },
+                        showGym = on(Modules.GYM),
+                        extraSections = listOfNotNull(
+                            if (on(Modules.HABITS)) habitsSection(app.habits) { open(Screen.Habits) } else null,
+                            if (on(Modules.MONEY)) moneySection(app.money, prefs.currency) { open(Screen.Money) } else null,
+                        ),
                     )
                 }
+                entry<Screen.Habits> { HabitsScreen(app.habits, onBack = { back() }) }
+                entry<Screen.Money> { MoneyScreen(app.money, prefs.currency, onBack = { back() }) }
                 entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
                 entry<Screen.ReminderEditor> { key ->
                     ReminderEditorScreen(app.reminders, key.id, onBack = { back() }, onNewPlace = { open(Screen.PlaceEditor(null)) })
@@ -139,9 +180,12 @@ fun AppShell(app: PuaApp) {
                 entry<Screen.PlaceEditor> { key -> PlaceEditorScreen(app.reminders, key.id, onBack = { back() }) }
                 entry<Screen.More> {
                     MoreScreen(
-                        listOf(
+                        listOfNotNull(
+                            if (on(Modules.HABITS)) MoreEntry("Habits", "Daily and weekly habits with streaks") { open(Screen.Habits) } else null,
+                            if (on(Modules.MONEY)) MoreEntry("Money", "Expenses and subscriptions") { open(Screen.Money) } else null,
+                            if (!on(Modules.GYM)) null else MoreEntry("Exercises", "Library and progress per exercise") { open(Screen.ExercisePicker()) },
                             MoreEntry("Places", "Saved places for location reminders") { open(Screen.Places) },
-                            MoreEntry("Settings", "Touch area and app options") { open(Screen.Settings) },
+                            MoreEntry("Settings", "Touch area, modules, currency") { open(Screen.Settings) },
                         ),
                     )
                 }

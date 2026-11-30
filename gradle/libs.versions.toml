@@ -13,6 +13,7 @@ room = "2.8.4"
 ksp = "2.3.13"
 playLocation = "21.4.0"
 osmdroid = "6.1.20"
+glance = "1.2.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -36,6 +37,8 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

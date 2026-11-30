@@ -12,6 +12,12 @@ import app.pua.feature.gym.Routine
 import app.pua.feature.gym.RoutineItem
 import app.pua.feature.gym.SetEntry
 import app.pua.feature.gym.WorkoutSession
+import app.pua.feature.habits.Habit
+import app.pua.feature.habits.HabitCheck
+import app.pua.feature.habits.HabitDao
+import app.pua.feature.money.Expense
+import app.pua.feature.money.MoneyDao
+import app.pua.feature.money.Subscription
 import app.pua.feature.notes.InlineLink
 import app.pua.feature.notes.InlineLinkDao
 import app.pua.feature.reminders.Place
@@ -25,10 +31,11 @@ import app.pua.feature.reminders.ReminderDao
         Reminder::class, Place::class,
         Exercise::class, Routine::class, RoutineItem::class, WorkoutSession::class, SetEntry::class,
         InlineLink::class,
+        Habit::class, HabitCheck::class, Expense::class, Subscription::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 @TypeConverters(Converters::class)
 abstract class PuaDatabase : RoomDatabase() {
@@ -36,6 +43,8 @@ abstract class PuaDatabase : RoomDatabase() {
     abstract fun places(): PlaceDao
     abstract fun gym(): GymDao
     abstract fun inlineLinks(): InlineLinkDao
+    abstract fun habits(): HabitDao
+    abstract fun money(): MoneyDao
 
     companion object {
         fun create(context: Context): PuaDatabase =

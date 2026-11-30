@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as PuaApp
+        if (savedInstanceState == null) intent?.action?.let { app.launchActions.tryEmit(it) }
         setContent {
             val zone by app.settings.touchZone.collectAsStateWithLifecycle(initialValue = TouchZone())
             PuaTheme {
@@ -24,5 +25,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.action?.let { (application as PuaApp).launchActions.tryEmit(it) }
     }
 }
