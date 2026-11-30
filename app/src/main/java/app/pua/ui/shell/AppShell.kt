@@ -1,0 +1,114 @@
+package app.pua.ui.shell
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import app.pua.PuaApp
+import app.pua.feature.notes.NoteEditorScreen
+import app.pua.feature.notes.NotesListScreen
+import app.pua.feature.settings.SettingsScreen
+
+sealed interface Screen {
+    data object Today : Screen
+    data object Notes : Screen
+    data object Reminders : Screen
+    data object Gym : Screen
+    data class NoteEditor(val name: String) : Screen
+    data object Settings : Screen
+}
+
+private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
+    Today(Screen.Today, "Today", Icons.Filled.Home),
+    Notes(Screen.Notes, "Notes", Icons.Filled.Edit),
+    Reminders(Screen.Reminders, "Reminders", Icons.Filled.Notifications),
+    Gym(Screen.Gym, "Gym", Icons.Filled.Favorite),
+}
+
+@Composable
+fun AppShell(app: PuaApp) {
+    val backStack = remember { mutableStateListOf<Screen>(Screen.Notes) }
+    val current = backStack.last()
+    val currentTab = Tab.entries.firstOrNull { it.root == backStack.first() }
+    val showBar = Tab.entries.any { it.root == current }
+
+    fun open(screen: Screen) { backStack.add(screen) }
+    fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
+    Scaffold(
+        bottomBar = {
+            if (showBar) {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = {
+                                backStack.clear()
+                                backStack.add(tab.root)
+                            },
+                            icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavDisplay(
+            backStack = backStack,
+            onBack = { back() },
+            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
+            modifier = Modifier
+                .padding(bottom = padding.calculateBottomPadding())
+                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
+            entryProvider = entryProvider {
+                entry<Screen.Notes> {
+                    NotesListScreen(
+                        repo = app.notes,
+                        onOpen = { open(Screen.NoteEditor(it)) },
+                        onSettings = { open(Screen.Settings) },
+                    )
+                }
+                entry<Screen.NoteEditor> { key ->
+                    NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() })
+                }
+                entry<Screen.Settings> { SettingsScreen(app.settings, onBack = { back() }) }
+                entry<Screen.Today> { ComingSoon("Today", "Daily overview — after reminders and gym land.") }
+                entry<Screen.Reminders> { ComingSoon("Reminders", "Next phase: time-based, then location-based.") }
+                entry<Screen.Gym> { ComingSoon("Gym", "Routines, live sessions, rest timer, PRs.") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ComingSoon(title: String, body: String) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        Text(title, style = MaterialTheme.typography.displaySmall)
+        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
