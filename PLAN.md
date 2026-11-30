@@ -24,11 +24,11 @@ Rules:
 | 2 | Basic notes: `.md` vault, list/search, plain editor + keyboard toolbar, autosave/rename | ✅ |
 | 3 | Reminders (time): Room DB, one-off + recurring, exact alarms, notification actions, reboot rescheduling | ✅ |
 | 4 | Reminders (location): saved places, geofences (Play Services) or `LocationManager` proximity alert as the fallback | ✅ |
-| 5 | Gym: exercise library, routines, live session logging, rest timer (foreground service), PRs/stats | ✅ |
+| 5 | Gym: exercise library, routines, live session logging, rest timer (countdown notification + exact alarm), PRs/stats | ✅ |
 | 6 | Today screen + daily note + inline `@time` / `@place` reminders in notes | ✅ |
 | 7 | Habits, expenses/subscriptions, widgets (Glance), Quick Settings tile | ✅ |
 | 8 | App-wide: global search (FTS), command palette, encrypted backup, module toggles | ✅ |
-| 9 | Complex notes: block-based live-preview editor (`org.jetbrains:markdown`), tables/images/code blocks; CodeMirror 6 WebView as fallback | ✅ |
+| 9 | Complex notes: block-based live-preview editor (own lossless block parser), tables/images/code blocks/callouts, wikilinks | ✅ |
 | 10 | Wear OS (rest timer, set logging), Health Connect | ✅ |
 
 ## Architecture
