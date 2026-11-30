@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
 import app.pua.PuaApp
 import app.pua.feature.gym.ExerciseDetailScreen
 import app.pua.feature.gym.ExercisePickerScreen
@@ -146,14 +145,7 @@ fun AppShell(app: PuaApp) {
             }
         },
     ) { padding ->
-        NavDisplay(
-            backStack = backStack,
-            onBack = { back() },
-            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
-            modifier = Modifier
-                .padding(bottom = padding.calculateBottomPadding())
-                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
-            entryProvider = entryProvider {
+        val provider = entryProvider<Screen> {
                 entry<Screen.Notes> {
                     NotesListScreen(
                         repo = app.notes,
@@ -266,8 +258,15 @@ fun AppShell(app: PuaApp) {
                     RoutineEditorScreen(app.gym, key.id, onAddExercise = { open(Screen.ExercisePicker(routineId = it)) }, onBack = { back() })
                 }
                 entry<Screen.ExerciseDetail> { key -> ExerciseDetailScreen(app.gym, key.id, onBack = { back() }) }
-            },
-        )
+        }
+        StackHost(
+            stack = backStack,
+            onPop = { back() },
+            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
+            modifier = Modifier
+                .padding(bottom = padding.calculateBottomPadding())
+                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
+        ) { screen -> provider(screen).Content() }
     }
     prs?.let { PrDialog(it, onDismiss = { prs = null }) }
 }
