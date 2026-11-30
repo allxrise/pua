@@ -1,0 +1,272 @@
+package app.pua.ui.shell
+
+import app.pua.ui.touch.safeNavBarInsets
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.entryProvider
+import app.pua.PuaApp
+import app.pua.feature.gym.ExerciseDetailScreen
+import app.pua.feature.gym.ExercisePickerScreen
+import app.pua.feature.gym.GymScreen
+import app.pua.feature.gym.PersonalRecord
+import app.pua.feature.gym.PrDialog
+import app.pua.feature.gym.RoutineEditorScreen
+import app.pua.feature.gym.SessionScreen
+import app.pua.feature.notes.NoteEditorScreen
+import app.pua.feature.notes.NotesRepository
+import app.pua.feature.notes.NotesListScreen
+import app.pua.feature.reminders.PlaceEditorScreen
+import app.pua.feature.reminders.PlacesScreen
+import app.pua.feature.reminders.ReminderEditorScreen
+import app.pua.feature.reminders.RemindersScreen
+import app.pua.feature.settings.SettingsScreen
+import app.pua.feature.today.TodayScreen
+import app.pua.feature.search.Hit
+import app.pua.feature.search.SearchScreen
+import app.pua.feature.backup.BackupScreen
+import app.pua.feature.today.habitsSection
+import app.pua.feature.today.moneySection
+import app.pua.feature.habits.HabitsScreen
+import app.pua.feature.money.MoneyScreen
+import app.pua.feature.widget.TodayWidget
+import app.pua.data.AppPrefs
+import app.pua.data.prefs
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+sealed interface Screen {
+    data object Today : Screen
+    data object Notes : Screen
+    data object Reminders : Screen
+    data object Gym : Screen
+    data class NoteEditor(val name: String) : Screen
+    data class ReminderEditor(val id: Long?) : Screen
+    data object Settings : Screen
+    data object More : Screen
+    data object Places : Screen
+    data class PlaceEditor(val id: Long?) : Screen
+    data class GymSession(val id: Long) : Screen
+    data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
+    data class RoutineEditor(val id: Long?) : Screen
+    data class ExerciseDetail(val id: Long) : Screen
+    data object Habits : Screen
+    data object Money : Screen
+    data object Search : Screen
+    data object Backup : Screen
+}
+
+/** Modules that can be switched off in Settings (hidden from tabs, Today and More). */
+object Modules {
+    const val GYM = "gym"
+    const val HABITS = "habits"
+    const val MONEY = "money"
+    val all = listOf(GYM to "Gym", HABITS to "Habits", MONEY to "Money")
+}
+
+private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
+    Today(Screen.Today, "Today", Icons.Filled.Home),
+    Notes(Screen.Notes, "Notes", Icons.Filled.Edit),
+    Reminders(Screen.Reminders, "Remind", Icons.Filled.Notifications),
+    Gym(Screen.Gym, "Gym", Icons.Filled.Favorite),
+    More(Screen.More, "More", Icons.Filled.Menu),
+}
+
+@Composable
+fun AppShell(app: PuaApp) {
+    val backStack = remember { mutableStateListOf<Screen>(Screen.Today) }
+    var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
+    val scope = rememberCoroutineScope()
+    val current = backStack.last()
+    val prefs by app.settings.prefs(app.defaultCurrency).collectAsStateWithLifecycle(initialValue = AppPrefs(app.defaultCurrency))
+    fun on(module: String) = module !in prefs.hiddenModules
+    val tabs = Tab.entries.filter { it != Tab.Gym || on(Modules.GYM) }
+    val currentTab = tabs.firstOrNull { it.root == backStack.first() }
+    val showBar = tabs.any { it.root == current }
+
+    fun open(screen: Screen) { backStack.add(screen) }
+    fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
+    // Quick Settings tile / widget actions.
+    LaunchedEffect(Unit) {
+        app.launchActions.collect { action ->
+            when (action) {
+                TodayWidget.ACTION_NEW_NOTE -> open(Screen.NoteEditor(app.notes.create()))
+                TodayWidget.ACTION_NEW_REMINDER -> open(Screen.ReminderEditor(null))
+            }
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            app.launchActions.resetReplayCache()
+        }
+    }
+
+    Scaffold(
+        bottomBar = {
+            if (showBar) {
+                NavigationBar(windowInsets = safeNavBarInsets()) {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = {
+                                backStack.clear()
+                                backStack.add(tab.root)
+                            },
+                            icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label, maxLines = 1) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        val provider = entryProvider<Screen> {
+                entry<Screen.Notes> {
+                    NotesListScreen(
+                        repo = app.notes,
+                        onOpen = { open(Screen.NoteEditor(it)) },
+                    )
+                }
+                entry<Screen.NoteEditor> { key ->
+                    NoteEditorScreen(app.notes, app.appScope, key.name, onBack = { back() }, onOpenNote = { target ->
+                        scope.launch {
+                            val name = NotesRepository.sanitize(target)
+                            if (name.isNotEmpty()) { app.notes.ensure(name, ""); open(Screen.NoteEditor(name)) }
+                        }
+                    })
+                }
+                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, onBack = { back() }) }
+                entry<Screen.Today> {
+                    TodayScreen(
+                        app,
+                        onOpenNote = { open(Screen.NoteEditor(it)) },
+                        onOpenReminder = { open(Screen.ReminderEditor(it)) },
+                        onOpenSession = { open(Screen.GymSession(it)) },
+                        onSearch = { open(Screen.Search) },
+                        showGym = on(Modules.GYM),
+                        extraSections = listOfNotNull(
+                            if (on(Modules.HABITS)) habitsSection(app.habits) { open(Screen.Habits) } else null,
+                            if (on(Modules.MONEY)) moneySection(app.money, prefs.currency) { open(Screen.Money) } else null,
+                        ),
+                    )
+                }
+                entry<Screen.Habits> { HabitsScreen(app.habits, onBack = { back() }) }
+                entry<Screen.Money> { MoneyScreen(app.money, prefs.currency, onBack = { back() }) }
+                entry<Screen.Backup> { BackupScreen(app.backup, onBack = { back() }) }
+                entry<Screen.Search> {
+                    SearchScreen(
+                        app, prefs.currency,
+                        onOpen = { hit ->
+                            when (hit) {
+                                is Hit.Note -> open(Screen.NoteEditor(hit.title))
+                                is Hit.Reminder -> open(Screen.ReminderEditor(hit.id))
+                                is Hit.Exercise -> open(Screen.ExerciseDetail(hit.id))
+                                is Hit.Place -> open(Screen.PlaceEditor(hit.id))
+                                is Hit.Habit -> open(Screen.Habits)
+                                is Hit.Money -> open(Screen.Money)
+                            }
+                        },
+                        onNoteCreated = { open(Screen.NoteEditor(it)) },
+                        onSessionStarted = { open(Screen.GymSession(it)) },
+                        onBack = { back() },
+                    )
+                }
+                entry<Screen.Reminders> { RemindersScreen(app.reminders, onOpen = { open(Screen.ReminderEditor(it)) }) }
+                entry<Screen.ReminderEditor> { key ->
+                    ReminderEditorScreen(app.reminders, key.id, onBack = { back() }, onNewPlace = { open(Screen.PlaceEditor(null)) })
+                }
+                entry<Screen.Places> { PlacesScreen(app.reminders, onOpen = { open(Screen.PlaceEditor(it)) }, onBack = { back() }) }
+                entry<Screen.PlaceEditor> { key -> PlaceEditorScreen(app.reminders, key.id, onBack = { back() }) }
+                entry<Screen.More> {
+                    MoreScreen(
+                        listOfNotNull(
+                            MoreEntry("Search & commands", "Find anything, or type remind… / spent… / habit…") { open(Screen.Search) },
+                            if (on(Modules.HABITS)) MoreEntry("Habits", "Daily and weekly habits with streaks") { open(Screen.Habits) } else null,
+                            if (on(Modules.MONEY)) MoreEntry("Money", "Expenses and subscriptions") { open(Screen.Money) } else null,
+                            if (!on(Modules.GYM)) null else MoreEntry("Exercises", "Library and progress per exercise") { open(Screen.ExercisePicker()) },
+                            MoreEntry("Places", "Saved places for location reminders") { open(Screen.Places) },
+                            MoreEntry("Backup", "Encrypted export and restore") { open(Screen.Backup) },
+                            MoreEntry("Settings", "Touch area, modules, currency") { open(Screen.Settings) },
+                        ),
+                    )
+                }
+                entry<Screen.Gym> {
+                    GymScreen(
+                        app.gym,
+                        onOpenSession = { open(Screen.GymSession(it)) },
+                        onEditRoutine = { open(Screen.RoutineEditor(it)) },
+                        onExercises = { open(Screen.ExercisePicker()) },
+                    )
+                }
+                entry<Screen.GymSession> { key ->
+                    SessionScreen(
+                        app.gym, app.restTimer, key.id,
+                        onAddExercise = { open(Screen.ExercisePicker(sessionId = key.id)) },
+                        onExercise = { open(Screen.ExerciseDetail(it)) },
+                        onBack = { back() },
+                        onFinished = {
+                            prs = it
+                            back()
+                            scope.launch {
+                                app.gym.history.first().firstOrNull { h -> h.id == key.id }?.let { h ->
+                                    app.health.recordWorkout(h.name, h.startedAt, h.endedAt ?: System.currentTimeMillis())
+                                }
+                            }
+                        },
+                    )
+                }
+                entry<Screen.ExercisePicker> { key ->
+                    ExercisePickerScreen(
+                        app.gym,
+                        title = if (key.sessionId == null && key.routineId == null) "Exercises" else "Add exercise",
+                        onPick = { exId ->
+                            when {
+                                key.sessionId != null -> scope.launch { app.gym.addExercise(key.sessionId, exId); back() }
+                                key.routineId != null -> scope.launch { app.gym.addToRoutine(key.routineId, exId); back() }
+                                else -> open(Screen.ExerciseDetail(exId))
+                            }
+                        },
+                        onBack = { back() },
+                    )
+                }
+                entry<Screen.RoutineEditor> { key ->
+                    RoutineEditorScreen(app.gym, key.id, onAddExercise = { open(Screen.ExercisePicker(routineId = it)) }, onBack = { back() })
+                }
+                entry<Screen.ExerciseDetail> { key -> ExerciseDetailScreen(app.gym, key.id, onBack = { back() }) }
+        }
+        StackHost(
+            stack = backStack,
+            onPop = { back() },
+            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
+            modifier = Modifier
+                .padding(bottom = padding.calculateBottomPadding())
+                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
+        ) { screen -> provider(screen).Content() }
+    }
+    prs?.let { PrDialog(it, onDismiss = { prs = null }) }
+}

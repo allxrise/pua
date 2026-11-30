@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Pua</string>
+    <string name="widget_description">Today: reminders, habits and quick actions</string>
+    <string name="tile_quick_note">Quick note</string>
+</resources>
