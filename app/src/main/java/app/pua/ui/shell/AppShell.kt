@@ -52,7 +52,7 @@ sealed interface Screen {
 private enum class Tab(val root: Screen, val label: String, val icon: ImageVector) {
     Today(Screen.Today, "Today", Icons.Filled.Home),
     Notes(Screen.Notes, "Notes", Icons.Filled.Edit),
-    Reminders(Screen.Reminders, "Reminders", Icons.Filled.Notifications),
+    Reminders(Screen.Reminders, "Remind", Icons.Filled.Notifications),
     Gym(Screen.Gym, "Gym", Icons.Filled.Favorite),
     More(Screen.More, "More", Icons.Filled.Menu),
 }
@@ -79,7 +79,7 @@ fun AppShell(app: PuaApp) {
                                 backStack.add(tab.root)
                             },
                             icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, maxLines = 1) },
                         )
                     }
                 }

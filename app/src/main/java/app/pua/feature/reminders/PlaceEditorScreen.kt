@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -178,7 +179,8 @@ fun PlaceEditorScreen(repo: RemindersRepository, placeId: Long?, onBack: () -> U
                 }) { Text("Use my location") }
                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            // osmdroid's View draws outside its bounds unless clipped.
+            Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
                 OsmMap(
                     center = center,
                     radius = radius,
