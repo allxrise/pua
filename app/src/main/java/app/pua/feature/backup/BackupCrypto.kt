@@ -53,6 +53,11 @@ object BackupCrypto {
         }
     }.toByteArray()
 
+    /** Zips in-memory entries (path in zip → bytes). */
+    fun zipBytes(entries: Map<String, ByteArray>): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { z -> entries.forEach { (path, b) -> z.putNextEntry(ZipEntry(path)); z.write(b); z.closeEntry() } }
+    }.toByteArray()
+
     /** Unzips into memory; rejects paths that try to escape ("zip slip"). */
     fun unzip(data: ByteArray): Map<String, ByteArray> = buildMap {
         ZipInputStream(ByteArrayInputStream(data)).use { z ->

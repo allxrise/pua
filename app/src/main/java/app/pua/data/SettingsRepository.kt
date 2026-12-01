@@ -78,6 +78,15 @@ fun SettingsRepository.prefs(defaultCurrency: String): Flow<AppPrefs> = store.da
     AppPrefs(it[currencyKey] ?: defaultCurrency, it[hiddenKey].orEmpty())
 }
 
+private val vaultKey = androidx.datastore.preferences.core.stringPreferencesKey("vault_uri")
+
+/** The user-picked notes folder (a SAF tree URI), or null for app storage. */
+fun SettingsRepository.vaultUri(): Flow<String?> = store.data.map { it[vaultKey] }
+
+suspend fun SettingsRepository.setVaultUri(uri: String?) {
+    store.edit { if (uri == null) it.remove(vaultKey) else it[vaultKey] = uri }
+}
+
 suspend fun SettingsRepository.setCurrency(code: String) { store.edit { it[currencyKey] = code } }
 
 suspend fun SettingsRepository.setModuleVisible(module: String, visible: Boolean) {

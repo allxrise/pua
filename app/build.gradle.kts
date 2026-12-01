@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
+    implementation(libs.androidx.documentfile)
     implementation(libs.health.connect)
     implementation(libs.play.services.wearable)
 

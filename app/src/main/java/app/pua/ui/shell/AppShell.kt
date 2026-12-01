@@ -174,7 +174,7 @@ fun AppShell(app: PuaApp) {
                         }
                     })
                 }
-                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, onBack = { back() }) }
+                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, app, onBack = { back() }) }
                 entry<Screen.Today> {
                     TodayScreen(
                         app,

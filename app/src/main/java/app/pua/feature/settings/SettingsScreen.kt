@@ -38,6 +38,10 @@ import app.pua.data.AppPrefs
 import app.pua.data.prefs
 import app.pua.data.setCurrency
 import app.pua.data.setModuleVisible
+import app.pua.data.setVaultUri
+import app.pua.PuaApp
+import app.pua.feature.notes.FileStore
+import app.pua.feature.notes.SafStore
 import app.pua.ui.shell.Modules
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
@@ -47,7 +51,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health: app.pua.feature.health.Health, onBack: () -> Unit) {
+fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health: app.pua.feature.health.Health, app: PuaApp, onBack: () -> Unit) {
     val prefs by settings.prefs(defaultCurrency).collectAsStateWithLifecycle(initialValue = AppPrefs(defaultCurrency))
     val zone by settings.touchZone.collectAsStateWithLifecycle(initialValue = TouchZone())
     val scope = rememberCoroutineScope()
@@ -89,6 +93,9 @@ fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health
                 SwitchRow("Show clock in the dead strip", zone.showRail) { v -> update { it.copy(showRail = v) } }
             }
             SwitchRow("Tint the dead strip (debug)", zone.debugTint) { v -> update { it.copy(debugTint = v) } }
+
+            Text("Notes folder", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            NotesFolderRow(app)
 
             Text("Modules", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Modules.all.forEach { (key, label) ->
@@ -143,3 +150,54 @@ private fun HealthConnectRow(health: app.pua.feature.health.Health) {
         else -> Button(onClick = { scope.launch { launcher.launch(health.permissions) } }) { Text("Connect Health Connect") }
     }
 }
+
+/**
+ * Pick any folder (e.g. a Syncthing or Obsidian vault) for the .md files, or go back to app
+ * storage. Existing notes are copied to the new place (never deleted from the old one).
+ */
+@Composable
+private fun NotesFolderRow(app: PuaApp) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val location by app.notes.location.collectAsStateWithLifecycle()
+    val custom = app.notes.store is SafStore
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            status = runCatching {
+                val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+                val store = SafStore(context, uri)
+                app.notes.useStore(store, copyExisting = true)
+                settingsOf(app).setVaultUri(uri.toString())
+                app.reindexNotes()
+                "Notes now live in “${store.label}”. Existing notes were copied there."
+            }.getOrElse { "Couldn't use that folder: ${it.message}" }
+            busy = false
+        }
+    }
+
+    Text("Where your .md files are: $location", style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = !busy, onClick = { picker.launch(null) }) { Text(if (custom) "Change folder…" else "Choose folder…") }
+        if (custom) {
+            androidx.compose.material3.TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    app.notes.useStore(FileStore(app.filesDir.resolve("vault")), copyExisting = true)
+                    settingsOf(app).setVaultUri(null)
+                    app.reindexNotes()
+                    status = "Back to app storage. Notes from the folder were copied."
+                    busy = false
+                }
+            }) { Text("Use app storage") }
+        }
+    }
+    status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+}
+
+private fun settingsOf(app: PuaApp) = app.settings
