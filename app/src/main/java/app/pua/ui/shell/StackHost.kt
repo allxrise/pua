@@ -131,7 +131,9 @@ fun <T : Any> StackHost(
     // under the same key, in the very frame the stack shrinks — otherwise Compose throws it away
     // and it would be rebuilt from scratch (empty forms, reloaded notes) while animating out.
     val tracker = remember { StackTracker<T>(stack.toList()) }
-    if (stack != tracker.last) {
+    // Compare by content: SnapshotStateList's equals is identity-based, so `stack != last` is always true.
+    val current = stack.toList()
+    if (current != tracker.last) {
         val prev = tracker.last
         tracker.change = when {
             stack.size == prev.size + 1 && stack.dropLast(1) == prev -> Change.Push
