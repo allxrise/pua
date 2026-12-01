@@ -23,6 +23,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
@@ -62,25 +67,26 @@ import app.pua.data.prefs
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-sealed interface Screen {
-    data object Today : Screen
-    data object Notes : Screen
-    data object Reminders : Screen
-    data object Gym : Screen
-    data class NoteEditor(val name: String) : Screen
-    data class ReminderEditor(val id: Long?) : Screen
-    data object Settings : Screen
-    data object More : Screen
-    data object Places : Screen
-    data class PlaceEditor(val id: Long?) : Screen
-    data class GymSession(val id: Long) : Screen
-    data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
-    data class RoutineEditor(val id: Long?) : Screen
-    data class ExerciseDetail(val id: Long) : Screen
-    data object Habits : Screen
-    data object Money : Screen
-    data object Search : Screen
-    data object Backup : Screen
+/** Routes. Parcelable so the back stack survives process death. */
+sealed interface Screen : Parcelable {
+    @Parcelize data object Today : Screen
+    @Parcelize data object Notes : Screen
+    @Parcelize data object Reminders : Screen
+    @Parcelize data object Gym : Screen
+    @Parcelize data class NoteEditor(val name: String) : Screen
+    @Parcelize data class ReminderEditor(val id: Long?) : Screen
+    @Parcelize data object Settings : Screen
+    @Parcelize data object More : Screen
+    @Parcelize data object Places : Screen
+    @Parcelize data class PlaceEditor(val id: Long?) : Screen
+    @Parcelize data class GymSession(val id: Long) : Screen
+    @Parcelize data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
+    @Parcelize data class RoutineEditor(val id: Long?) : Screen
+    @Parcelize data class ExerciseDetail(val id: Long) : Screen
+    @Parcelize data object Habits : Screen
+    @Parcelize data object Money : Screen
+    @Parcelize data object Search : Screen
+    @Parcelize data object Backup : Screen
 }
 
 /** Modules that can be switched off in Settings (hidden from tabs, Today and More). */
@@ -101,7 +107,9 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
 
 @Composable
 fun AppShell(app: PuaApp) {
-    val backStack = remember { mutableStateListOf<Screen>(Screen.Today) }
+    val backStack = rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) {
+        mutableStateListOf<Screen>(Screen.Today)
+    }
     var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
     val scope = rememberCoroutineScope()
     val current = backStack.last()
