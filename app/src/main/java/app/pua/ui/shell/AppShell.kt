@@ -18,8 +18,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,6 +109,7 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
     More(Screen.More, "More", Icons.Filled.Menu),
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppShell(app: PuaApp) {
     val backStack = rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) {
@@ -141,9 +142,9 @@ fun AppShell(app: PuaApp) {
     // the bar vanishing and the page underneath jumping mid-animation.
     @Composable
     fun TabBar() {
-        NavigationBar(windowInsets = safeNavBarInsets()) {
+        ShortNavigationBar(windowInsets = safeNavBarInsets()) {
             tabs.forEach { tab ->
-                NavigationBarItem(
+                ShortNavigationBarItem(
                     selected = tab == currentTab,
                     onClick = {
                         if (tab.root != backStack.firstOrNull() || backStack.size > 1) {
