@@ -66,17 +66,34 @@ class SettingsRepository(private val context: Context) {
 }
 
 /** App-wide preferences that aren't about the touch zone. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class AppPrefs(
     val currency: String,
     val hiddenModules: Set<String> = emptySet(),
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** Null until loaded, so first-run setup doesn't flash for existing users. */
+    val setupDone: Boolean? = null,
 )
 
 private val currencyKey = androidx.datastore.preferences.core.stringPreferencesKey("currency")
 private val hiddenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("hidden_modules")
 
+private val themeKey = androidx.datastore.preferences.core.stringPreferencesKey("theme")
+private val setupKey = androidx.datastore.preferences.core.booleanPreferencesKey("setup_done")
+
 fun SettingsRepository.prefs(defaultCurrency: String): Flow<AppPrefs> = store.data.map {
-    AppPrefs(it[currencyKey] ?: defaultCurrency, it[hiddenKey].orEmpty())
+    AppPrefs(
+        currency = it[currencyKey] ?: defaultCurrency,
+        hiddenModules = it[hiddenKey].orEmpty(),
+        theme = it[themeKey]?.let { t -> runCatching { ThemeMode.valueOf(t) }.getOrNull() } ?: ThemeMode.SYSTEM,
+        setupDone = it[setupKey] ?: false,
+    )
 }
+
+suspend fun SettingsRepository.setTheme(mode: ThemeMode) { store.edit { it[themeKey] = mode.name } }
+
+suspend fun SettingsRepository.setSetupDone(done: Boolean) { store.edit { it[setupKey] = done } }
 
 private val vaultKey = androidx.datastore.preferences.core.stringPreferencesKey("vault_uri")
 

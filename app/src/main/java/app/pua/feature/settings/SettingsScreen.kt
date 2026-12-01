@@ -39,6 +39,9 @@ import app.pua.data.prefs
 import app.pua.data.setCurrency
 import app.pua.data.setModuleVisible
 import app.pua.data.setVaultUri
+import app.pua.data.ThemeMode
+import app.pua.data.setTheme
+import app.pua.data.setSetupDone
 import app.pua.PuaApp
 import app.pua.feature.notes.FileStore
 import app.pua.feature.notes.SafStore
@@ -94,6 +97,17 @@ fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health
             }
             SwitchRow("Tint the dead strip (debug)", zone.debugTint) { v -> update { it.copy(debugTint = v) } }
 
+            Text("Theme", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = prefs.theme == m,
+                        onClick = { scope.launch { settings.setTheme(m) } },
+                        label = { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                    )
+                }
+            }
+
             Text("Notes folder", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             NotesFolderRow(app)
 
@@ -104,6 +118,8 @@ fun SettingsScreen(settings: SettingsRepository, defaultCurrency: String, health
 
             Text("Health Connect", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             HealthConnectRow(health)
+
+            androidx.compose.material3.OutlinedButton(onClick = { scope.launch { settings.setSetupDone(false) } }) { Text("Run first-time setup again") }
 
             Text("Currency", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +155,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-private fun HealthConnectRow(health: app.pua.feature.health.Health) {
+internal fun HealthConnectRow(health: app.pua.feature.health.Health) {
     var granted by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
     androidx.compose.runtime.LaunchedEffect(Unit) { granted = health.granted() }
@@ -156,7 +172,7 @@ private fun HealthConnectRow(health: app.pua.feature.health.Health) {
  * storage. Existing notes are copied to the new place (never deleted from the old one).
  */
 @Composable
-private fun NotesFolderRow(app: PuaApp) {
+internal fun NotesFolderRow(app: PuaApp) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val location by app.notes.location.collectAsStateWithLifecycle()

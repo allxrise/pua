@@ -11,7 +11,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -116,7 +116,8 @@ fun <T : Any> StackHost(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val view = LocalView.current
-    val dark = isSystemInDarkTheme()
+    // Follow the app's theme (it can differ from the system's).
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val maxScrim = if (dark) SCRIM_DARK else SCRIM_LIGHT
 
     // The device's own screen corner radius (what the system uses), with a sane fallback.
