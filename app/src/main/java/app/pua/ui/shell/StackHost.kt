@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,7 +57,7 @@ private const val MAX_SCALE = 0.9f
 private const val SCRIM_DARK = 0.8f
 private const val SCRIM_LIGHT = 0.2f
 private const val POST_COMMIT_MS = 450
-private const val FADE_MS = 300
+private const val FADE_MS = 250
 private val ENTERING_OFFSET = 96.dp
 private val SCREEN_MARGIN = 8.dp
 
@@ -70,6 +72,15 @@ private val Emphasized = PathEasing(
         cubicTo(0.208333f, 0.82f, 0.25f, 1f, 1f, 1f)
     },
 )
+
+/** Material emphasized-decelerate: appears immediately, settles gently (for fade-through). */
+private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/**
+ * 0→1 while a tab's page fades in after a tab switch, 1 otherwise. Tab roots apply it to their
+ * content only, so the tab bar stays put instead of blinking with the page.
+ */
+val LocalFadeThrough = compositionLocalOf<() -> Float> { { 1f } }
 
 private fun decelerate(x: Float) = 1f - (1f - x) * (1f - x)
 
@@ -186,7 +197,11 @@ fun <T : Any> StackHost(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(
+        modifier.fillMaxSize().background(
+            if (mode == Mode.Gesture || mode == Mode.Cancel || mode == Mode.Commit) Color.Black else MaterialTheme.colorScheme.surface,
+        ),
+    ) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val offsetPx = with(density) { ENTERING_OFFSET.toPx() }
@@ -267,6 +282,14 @@ fun <T : Any> StackHost(
         val top = stack.lastIndex
 
         val entries = stack.mapIndexed { i, s -> keyOf(i, s) to s } + listOfNotNull(tracker.leaving)
+        // A change detected in this composition hasn't reached the effect yet; render its first
+        // frame now (t = 0) instead of one frame of the final state followed by a jump.
+        val pending: Mode? = when (tracker.change) {
+            Change.Push -> Mode.Push
+            Change.Pop -> if (tracker.leaving != null) Mode.Pop else null
+            Change.Switch -> Mode.Fade
+            null -> null
+        }
         entries.forEachIndexed { i, (k, s) ->
             key(k) {
                 val isLeaving = tracker.leaving?.first == k
@@ -274,49 +297,52 @@ fun <T : Any> StackHost(
                 val isPrev = i == top - 1
                 Box(
                     Modifier.fillMaxSize().zIndex(i.toFloat()).graphicsLayer {
-                        val m = mode
+                        val m = pending ?: mode
+                        val tv = if (pending != null) 0f else t.value
                         when {
                             isLeaving -> {
                                 // Programmatic close: slide 96dp away, fade out fast.
-                                translationX = lerp(0f, offsetPx, Emphasized.transform(t.value))
-                                alpha = max(1f - t.value * 5f, 0f)
+                                translationX = lerp(0f, offsetPx, Emphasized.transform(tv))
+                                alpha = max(1f - tv * 5f, 0f)
                             }
                             isTop && (m == Mode.Gesture || m == Mode.Cancel) -> place(closingAt(BackGesture.transform(progress.value)), card = true)
                             isTop && m == Mode.Commit -> {
-                                val e = Emphasized.transform(t.value)
+                                val e = Emphasized.transform(tv)
                                 val target = Place(commitFromClosing.left + offsetPx, 0f, 1f)
                                 place(commitFromClosing.lerpTo(target, e), card = true)
-                                alpha = max(1f - t.value * 5f, 0f)
+                                alpha = max(1f - tv * 5f, 0f)
                             }
                             isTop && m == Mode.Push -> {
-                                translationX = lerp(offsetPx, 0f, Emphasized.transform(t.value))
-                                alpha = min(1f, t.value * 5f)
+                                translationX = lerp(offsetPx, 0f, Emphasized.transform(tv))
+                                alpha = min(1f, tv * 5f)
                             }
-                            isTop && m == Mode.Fade -> {
-                                // Fade-through: incoming fades in after a short beat, growing from 92%.
-                                val f = ((t.value - 0.3f) / 0.7f).coerceIn(0f, 1f)
-                                val e = Emphasized.transform(f)
-                                alpha = e
-                                val sc = lerp(0.92f, 1f, e)
-                                scaleX = sc; scaleY = sc
-                            }
+                            isTop && m == Mode.Fade -> {} // content-level fade, see LocalFadeThrough
                             isPrev && (m == Mode.Gesture || m == Mode.Cancel) -> place(enteringAt(BackGesture.transform(progress.value)), card = true)
-                            isPrev && m == Mode.Commit -> place(commitFromEntering.lerpTo(Full, Emphasized.transform(t.value)), card = true)
+                            isPrev && m == Mode.Commit -> place(commitFromEntering.lerpTo(Full, Emphasized.transform(tv)), card = true)
                             isPrev && m == Mode.Push -> {} // stays put under the scrim (no gap at the edge)
                             isTop -> {}
                             else -> alpha = 0f
                         }
                     }.background(bg),
                 ) {
-                    holder.SaveableStateProvider(k) { content(s) }
+                    val fadeFor: () -> Float = if (isTop) {
+                        { if ((pending ?: mode) == Mode.Fade) EmphasizedDecelerate.transform(if (pending != null) 0f else t.value) else 1f }
+                    } else {
+                        { 1f }
+                    }
+                    CompositionLocalProvider(LocalFadeThrough provides fadeFor) {
+                        holder.SaveableStateProvider(k) { content(s) }
+                    }
                     // Scrim on the page underneath.
-                    val scrimVisible = (isPrev && mode in setOf(Mode.Gesture, Mode.Cancel, Mode.Commit, Mode.Push)) || (isTop && mode == Mode.Pop)
+                    val sm = pending ?: mode
+                    val scrimVisible = (isPrev && sm in setOf(Mode.Gesture, Mode.Cancel, Mode.Commit, Mode.Push)) || (isTop && sm == Mode.Pop)
                     if (scrimVisible) {
                         Box(Modifier.fillMaxSize().graphicsLayer {
-                            alpha = when (mode) {
+                            val tv = if (pending != null) 0f else t.value
+                            alpha = when (pending ?: mode) {
                                 Mode.Gesture, Mode.Cancel -> if (progress.value > 0f) maxScrim else 0f
-                                Mode.Commit, Mode.Pop -> maxScrim * (1f - t.value)
-                                Mode.Push -> maxScrim * Emphasized.transform(t.value)
+                                Mode.Commit, Mode.Pop -> maxScrim * (1f - tv)
+                                Mode.Push -> maxScrim * Emphasized.transform(tv)
                                 else -> 0f
                             }
                         }.background(Color.Black))

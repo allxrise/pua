@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -117,7 +121,6 @@ fun AppShell(app: PuaApp) {
     fun on(module: String) = module !in prefs.hiddenModules
     val tabs = Tab.entries.filter { it != Tab.Gym || on(Modules.GYM) }
     val currentTab = tabs.firstOrNull { it.root == backStack.first() }
-    val showBar = tabs.any { it.root == current }
 
     fun open(screen: Screen) { backStack.add(screen) }
     fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
@@ -134,25 +137,28 @@ fun AppShell(app: PuaApp) {
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            if (showBar) {
-                NavigationBar(windowInsets = safeNavBarInsets()) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == currentTab,
-                            onClick = {
-                                backStack.clear()
-                                backStack.add(tab.root)
-                            },
-                            icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
-                    }
-                }
+    // The bar lives inside each tab root (see below), so opened screens slide over it instead of
+    // the bar vanishing and the page underneath jumping mid-animation.
+    @Composable
+    fun TabBar() {
+        NavigationBar(windowInsets = safeNavBarInsets()) {
+            tabs.forEach { tab ->
+                NavigationBarItem(
+                    selected = tab == currentTab,
+                    onClick = {
+                        if (tab.root != backStack.firstOrNull() || backStack.size > 1) {
+                            backStack.clear()
+                            backStack.add(tab.root)
+                        }
+                    },
+                    icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
+                    label = { Text(tab.label, maxLines = 1) },
+                )
             }
-        },
-    ) { padding ->
+        }
+    }
+
+    run {
         val provider = entryProvider<Screen> {
                 entry<Screen.Notes> {
                     NotesListScreen(
@@ -267,14 +273,24 @@ fun AppShell(app: PuaApp) {
                 }
                 entry<Screen.ExerciseDetail> { key -> ExerciseDetailScreen(app.gym, key.id, onBack = { back() }) }
         }
-        StackHost(
-            stack = backStack,
-            onPop = { back() },
-            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
-            modifier = Modifier
-                .padding(bottom = padding.calculateBottomPadding())
-                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
-        ) { screen -> provider(screen).Content() }
+        StackHost(stack = backStack, onPop = { back() }) { screen ->
+            if (tabs.any { it.root == screen }) {
+                Column(Modifier.fillMaxSize()) {
+                    val fade = LocalFadeThrough.current
+                    Box(
+                        Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars).graphicsLayer {
+                            val f = fade()
+                            alpha = f
+                            val sc = 0.96f + 0.04f * f
+                            scaleX = sc; scaleY = sc
+                        },
+                    ) { provider(screen).Content() }
+                    TabBar()
+                }
+            } else {
+                provider(screen).Content()
+            }
+        }
     }
     prs?.let { PrDialog(it, onDismiss = { prs = null }) }
 }
