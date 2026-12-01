@@ -33,6 +33,9 @@ class NotesRepository(initial: VaultStore, scope: CoroutineScope) {
     private val mutex = Mutex()
     private val _notes = MutableStateFlow<List<NoteSummary>>(emptyList())
     val notes: StateFlow<List<NoteSummary>> = _notes.asStateFlow()
+    private val _loaded = MutableStateFlow(false)
+    /** False until the first listing finished (so the UI can show a loader, not "no notes"). */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
     private val _location = MutableStateFlow(initial.label)
     /** Label of the current vault, for Settings. */
     val location: StateFlow<String> = _location.asStateFlow()
@@ -63,6 +66,7 @@ class NotesRepository(initial: VaultStore, scope: CoroutineScope) {
         _notes.value = s.list()
             .map { e -> NoteSummary(e.name, previewOf(s.read(e.name).orEmpty()), e.modified) }
             .sortedByDescending { it.modified }
+        _loaded.value = true
     }
 
     suspend fun read(name: String): String = withContext(Dispatchers.IO) { store.read(name).orEmpty() }

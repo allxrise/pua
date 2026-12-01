@@ -182,6 +182,9 @@ fun AppShell(app: PuaApp) {
                         onOpenReminder = { open(Screen.ReminderEditor(it)) },
                         onOpenSession = { open(Screen.GymSession(it)) },
                         onSearch = { open(Screen.Search) },
+                        onNewNote = { scope.launch { open(Screen.NoteEditor(app.notes.create())) } },
+                        onExpense = if (on(Modules.MONEY)) ({ open(Screen.Money) }) else null,
+                        onStartWorkout = if (on(Modules.GYM)) ({ scope.launch { open(Screen.GymSession(app.gym.activeSession.first()?.id ?: app.gym.start(null))) } }) else null,
                         showGym = on(Modules.GYM),
                         extraSections = listOfNotNull(
                             if (on(Modules.HABITS)) habitsSection(app.habits) { open(Screen.Habits) } else null,

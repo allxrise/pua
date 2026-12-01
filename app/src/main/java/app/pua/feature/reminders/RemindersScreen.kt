@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.MaterialShapes
+import app.pua.ui.components.EmptyState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +44,7 @@ import java.time.LocalDate
 
 private enum class Section(val title: String) { Overdue("Overdue"), Today("Today"), Upcoming("Upcoming"), Places("At a place"), Done("Done") }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RemindersScreen(
     repo: RemindersRepository,
@@ -92,9 +95,8 @@ fun RemindersScreen(
         ) {
             if (reminders.isEmpty()) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
-                        Text("Nothing to remember yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    EmptyState(Icons.Filled.Notifications, "Nothing to remember yet",
+                        "Add one here, or write “- [ ] task @tomorrow 9:00” in a note.", shape = MaterialShapes.Sunny)
                 }
             }
             sections.forEach { (section, items) ->
