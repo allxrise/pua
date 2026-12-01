@@ -20,6 +20,9 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.MaterialShapes
+import app.pua.ui.components.EmptyState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -51,6 +54,7 @@ import java.time.temporal.TemporalAdjusters
 
 private val REMIND_TIMES = listOf(null, 7 * 60, 9 * 60, 12 * 60, 18 * 60, 21 * 60)
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HabitsScreen(repo: HabitsRepository, onBack: () -> Unit) {
     val today = remember { LocalDate.now() }
@@ -73,7 +77,7 @@ fun HabitsScreen(repo: HabitsRepository, onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp, padding.calculateTopPadding() + 8.dp, 16.dp, padding.calculateBottomPadding() + 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (habits.isEmpty()) item { Text("Track something small every day: water, reading, stretching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (habits.isEmpty()) item { EmptyState(Icons.Filled.Check, "No habits yet", "Track something small every day: water, reading, stretching…", shape = MaterialShapes.Clover8Leaf) }
             items(habits, key = { it.id }) { h ->
                 val done = byHabit[h.id].orEmpty()
                 ElevatedCard(Modifier.fillMaxWidth()) {

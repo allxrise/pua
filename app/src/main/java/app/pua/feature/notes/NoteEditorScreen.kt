@@ -129,7 +129,7 @@ fun NoteEditorScreen(
         if (live && ls != null) {
             LiveEditor(
                 state = ls,
-                vaultDir = repo.vaultDir,
+                imageModel = repo::imageModel,
                 onOpenNote = onOpenNote,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding()),
                 modifier = Modifier.fillMaxSize(),

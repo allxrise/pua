@@ -7,6 +7,10 @@ import app.pua.feature.backup.BackupManager
 import app.pua.feature.health.Health
 import app.pua.feature.health.WearBridge
 import app.pua.feature.gym.GymRepository
+import app.pua.feature.notes.FileStore
+import app.pua.feature.notes.SafStore
+import app.pua.data.vaultUri
+import kotlinx.coroutines.flow.first
 import app.pua.feature.habits.HabitsRepository
 import app.pua.feature.money.MoneyFormat
 import app.pua.feature.money.MoneyRepository
@@ -56,7 +60,7 @@ class PuaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settings = SettingsRepository(this)
-        notes = NotesRepository(filesDir.resolve("vault"), appScope)
+        notes = NotesRepository(FileStore(filesDir.resolve("vault")), appScope)
         db = PuaDatabase.create(this)
         val alarms = ReminderAlarms(this).also { it.ensureChannel() }
         reminders = RemindersRepository(db.reminders(), db.places(), alarms)
@@ -71,6 +75,10 @@ class PuaApp : Application() {
         }
         notes.onDeleted = { name -> index.delete(name) }
         appScope.launch {
+            // Reopen the user's notes folder if one was picked and access is still granted.
+            settings.vaultUri().first()?.let { uri ->
+                runCatching { openVault(android.net.Uri.parse(uri)) }.getOrNull()?.let { notes.useStore(it, copyExisting = false) }
+            }
             // Rebuild the search index from the files (cheap; also picks up files changed elsewhere).
             index.clear()
             notes.readAll().forEach { (n, b) -> index.insert(n, b) }
@@ -88,5 +96,18 @@ class PuaApp : Application() {
                 .debounce(1000)
                 .collect { TodayWidget.refresh(this@PuaApp) }
         }
+    }
+
+    /** Opens a picked folder if the persisted permission is still there; null otherwise. */
+    fun openVault(uri: android.net.Uri): SafStore? {
+        val granted = contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission && it.isWritePermission }
+        return if (granted) SafStore(this, uri) else null
+    }
+
+    /** Re-indexes notes for search after the folder changes. */
+    suspend fun reindexNotes() {
+        val index = db.noteIndex()
+        index.clear()
+        notes.readAll().forEach { (n, b) -> index.insert(n, b) }
     }
 }

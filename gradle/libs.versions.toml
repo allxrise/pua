@@ -15,6 +15,7 @@ playLocation = "21.4.0"
 osmdroid = "6.1.20"
 glance = "1.2.0"
 coil = "3.3.0"
+documentfile = "1.1.0"
 healthConnect = "1.1.0"
 playWearable = "19.0.0"
 wearCompose = "1.7.1"
@@ -48,9 +49,11 @@ health-connect = { module = "androidx.health.connect:connect-client", version.re
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playWearable" }
 wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

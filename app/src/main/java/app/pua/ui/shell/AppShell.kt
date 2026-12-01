@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -14,8 +18,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +27,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
@@ -62,25 +71,26 @@ import app.pua.data.prefs
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-sealed interface Screen {
-    data object Today : Screen
-    data object Notes : Screen
-    data object Reminders : Screen
-    data object Gym : Screen
-    data class NoteEditor(val name: String) : Screen
-    data class ReminderEditor(val id: Long?) : Screen
-    data object Settings : Screen
-    data object More : Screen
-    data object Places : Screen
-    data class PlaceEditor(val id: Long?) : Screen
-    data class GymSession(val id: Long) : Screen
-    data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
-    data class RoutineEditor(val id: Long?) : Screen
-    data class ExerciseDetail(val id: Long) : Screen
-    data object Habits : Screen
-    data object Money : Screen
-    data object Search : Screen
-    data object Backup : Screen
+/** Routes. Parcelable so the back stack survives process death. */
+sealed interface Screen : Parcelable {
+    @Parcelize data object Today : Screen
+    @Parcelize data object Notes : Screen
+    @Parcelize data object Reminders : Screen
+    @Parcelize data object Gym : Screen
+    @Parcelize data class NoteEditor(val name: String) : Screen
+    @Parcelize data class ReminderEditor(val id: Long?) : Screen
+    @Parcelize data object Settings : Screen
+    @Parcelize data object More : Screen
+    @Parcelize data object Places : Screen
+    @Parcelize data class PlaceEditor(val id: Long?) : Screen
+    @Parcelize data class GymSession(val id: Long) : Screen
+    @Parcelize data class ExercisePicker(val sessionId: Long? = null, val routineId: Long? = null) : Screen
+    @Parcelize data class RoutineEditor(val id: Long?) : Screen
+    @Parcelize data class ExerciseDetail(val id: Long) : Screen
+    @Parcelize data object Habits : Screen
+    @Parcelize data object Money : Screen
+    @Parcelize data object Search : Screen
+    @Parcelize data object Backup : Screen
 }
 
 /** Modules that can be switched off in Settings (hidden from tabs, Today and More). */
@@ -99,9 +109,12 @@ private enum class Tab(val root: Screen, val label: String, val icon: ImageVecto
     More(Screen.More, "More", Icons.Filled.Menu),
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppShell(app: PuaApp) {
-    val backStack = remember { mutableStateListOf<Screen>(Screen.Today) }
+    val backStack = rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) {
+        mutableStateListOf<Screen>(Screen.Today)
+    }
     var prs by remember { mutableStateOf<List<PersonalRecord>?>(null) }
     val scope = rememberCoroutineScope()
     val current = backStack.last()
@@ -109,7 +122,6 @@ fun AppShell(app: PuaApp) {
     fun on(module: String) = module !in prefs.hiddenModules
     val tabs = Tab.entries.filter { it != Tab.Gym || on(Modules.GYM) }
     val currentTab = tabs.firstOrNull { it.root == backStack.first() }
-    val showBar = tabs.any { it.root == current }
 
     fun open(screen: Screen) { backStack.add(screen) }
     fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
@@ -126,25 +138,28 @@ fun AppShell(app: PuaApp) {
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            if (showBar) {
-                NavigationBar(windowInsets = safeNavBarInsets()) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == currentTab,
-                            onClick = {
-                                backStack.clear()
-                                backStack.add(tab.root)
-                            },
-                            icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
-                    }
-                }
+    // The bar lives inside each tab root (see below), so opened screens slide over it instead of
+    // the bar vanishing and the page underneath jumping mid-animation.
+    @Composable
+    fun TabBar() {
+        ShortNavigationBar(windowInsets = safeNavBarInsets()) {
+            tabs.forEach { tab ->
+                ShortNavigationBarItem(
+                    selected = tab == currentTab,
+                    onClick = {
+                        if (tab.root != backStack.firstOrNull() || backStack.size > 1) {
+                            backStack.clear()
+                            backStack.add(tab.root)
+                        }
+                    },
+                    icon = { androidx.compose.material3.Icon(tab.icon, contentDescription = null) },
+                    label = { Text(tab.label, maxLines = 1) },
+                )
             }
-        },
-    ) { padding ->
+        }
+    }
+
+    run {
         val provider = entryProvider<Screen> {
                 entry<Screen.Notes> {
                     NotesListScreen(
@@ -160,7 +175,7 @@ fun AppShell(app: PuaApp) {
                         }
                     })
                 }
-                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, onBack = { back() }) }
+                entry<Screen.Settings> { SettingsScreen(app.settings, app.defaultCurrency, app.health, app, onBack = { back() }) }
                 entry<Screen.Today> {
                     TodayScreen(
                         app,
@@ -168,6 +183,9 @@ fun AppShell(app: PuaApp) {
                         onOpenReminder = { open(Screen.ReminderEditor(it)) },
                         onOpenSession = { open(Screen.GymSession(it)) },
                         onSearch = { open(Screen.Search) },
+                        onNewNote = { scope.launch { open(Screen.NoteEditor(app.notes.create())) } },
+                        onExpense = if (on(Modules.MONEY)) ({ open(Screen.Money) }) else null,
+                        onStartWorkout = if (on(Modules.GYM)) ({ scope.launch { open(Screen.GymSession(app.gym.activeSession.first()?.id ?: app.gym.start(null))) } }) else null,
                         showGym = on(Modules.GYM),
                         extraSections = listOfNotNull(
                             if (on(Modules.HABITS)) habitsSection(app.habits) { open(Screen.Habits) } else null,
@@ -259,14 +277,24 @@ fun AppShell(app: PuaApp) {
                 }
                 entry<Screen.ExerciseDetail> { key -> ExerciseDetailScreen(app.gym, key.id, onBack = { back() }) }
         }
-        StackHost(
-            stack = backStack,
-            onPop = { back() },
-            // Only the bottom bar's space is taken here; each screen handles the status bar itself.
-            modifier = Modifier
-                .padding(bottom = padding.calculateBottomPadding())
-                .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding())),
-        ) { screen -> provider(screen).Content() }
+        StackHost(stack = backStack, onPop = { back() }) { screen ->
+            if (tabs.any { it.root == screen }) {
+                Column(Modifier.fillMaxSize()) {
+                    val fade = LocalFadeThrough.current
+                    Box(
+                        Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars).graphicsLayer {
+                            val f = fade()
+                            alpha = f
+                            val sc = 0.96f + 0.04f * f
+                            scaleX = sc; scaleY = sc
+                        },
+                    ) { provider(screen).Content() }
+                    TabBar()
+                }
+            } else {
+                provider(screen).Content()
+            }
+        }
     }
     prs?.let { PrDialog(it, onDismiss = { prs = null }) }
 }

@@ -18,12 +18,13 @@ class BackupManager(private val app: PuaApp) {
     suspend fun export(uri: Uri, password: CharArray) = withContext(Dispatchers.IO) {
         // Fold the WAL into the main file so a single copy is consistent.
         app.db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
-        val entries = buildMap {
-            put("pua.db", dbFile)
-            if (settingsFile.exists()) put("settings.preferences_pb", settingsFile)
-            File(app.filesDir, "vault").listFiles()?.filter { it.isFile }?.forEach { put("vault/${it.name}", it) }
+        val entries = buildMap<String, ByteArray> {
+            put("pua.db", dbFile.readBytes())
+            if (settingsFile.exists()) put("settings.preferences_pb", settingsFile.readBytes())
+            // Notes come from wherever the vault lives (app storage or the picked folder).
+            app.notes.readAll().forEach { (name, body) -> put("vault/$name.md", body.encodeToByteArray()) }
         }
-        val data = BackupCrypto.encrypt(BackupCrypto.zip(entries), password)
+        val data = BackupCrypto.encrypt(BackupCrypto.zipBytes(entries), password)
         app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
         entries.size
     }
@@ -37,10 +38,11 @@ class BackupManager(private val app: PuaApp) {
         listOf("", "-wal", "-shm").forEach { File(dbFile.path + it).delete() }
         dbFile.writeBytes(files.getValue("pua.db"))
         files["settings.preferences_pb"]?.let { settingsFile.parentFile?.mkdirs(); settingsFile.writeBytes(it) }
-        val vault = File(app.filesDir, "vault")
-        vault.listFiles()?.forEach { it.delete() }
-        vault.mkdirs()
-        files.filterKeys { it.startsWith("vault/") }.forEach { (path, b) -> File(vault, path.removePrefix("vault/")).writeBytes(b) }
+        // Restore notes into the current vault (overwrites same-named notes, keeps others).
+        val store = app.notes.store
+        files.filterKeys { it.startsWith("vault/") && it.endsWith(".md") }.forEach { (path, b) ->
+            store.write(path.removePrefix("vault/").removeSuffix(".md"), b.decodeToString())
+        }
     }
 
     /** Restart so every repository reopens on the restored data (alarms are re-armed at startup). */

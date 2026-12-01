@@ -11,7 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +64,9 @@ fun TodayScreen(
     onOpenReminder: (Long?) -> Unit,
     onOpenSession: (Long) -> Unit,
     onSearch: () -> Unit = {},
+    onNewNote: () -> Unit = {},
+    onExpense: (() -> Unit)? = null,
+    onStartWorkout: (() -> Unit)? = null,
     showGym: Boolean = true,
     extraSections: List<TodaySection> = emptyList(),
 ) {
@@ -76,8 +88,23 @@ fun TodayScreen(
         onOpenNote(dailyName)
     }
 
+    var fabOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = fabOpen) { fabOpen = false }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        floatingActionButton = {
+            QuickAddMenu(
+                expanded = fabOpen,
+                onToggle = { fabOpen = it },
+                actions = listOfNotNull(
+                    QuickAction("Note", Icons.Filled.Edit) { onNewNote() },
+                    QuickAction("Reminder", Icons.Filled.Notifications) { onOpenReminder(null) },
+                    onExpense?.let { QuickAction("Expense", Icons.Filled.ShoppingCart, it) },
+                    onStartWorkout?.let { QuickAction("Workout", Icons.Filled.Favorite, it) },
+                ),
+            )
+        },
         contentWindowInsets = safeScaffoldInsets(),
         topBar = {
             LargeTopAppBar(
@@ -158,3 +185,36 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
         }
     }
 }
+
+data class QuickAction(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val run: () -> Unit)
+
+/**
+ * Expressive FAB menu: the FAB morphs into a close button and fans out actions. It sits at the
+ * end of the touchable area (the Scaffold insets it), and items line up toward the start.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun QuickAddMenu(expanded: Boolean, onToggle: (Boolean) -> Unit, actions: List<QuickAction>) {
+    androidx.compose.material3.FloatingActionButtonMenu(
+        expanded = expanded,
+        button = {
+            androidx.compose.material3.ToggleFloatingActionButton(checked = expanded, onCheckedChange = onToggle) {
+                val p = checkedProgress
+                androidx.compose.material3.Icon(
+                    Icons.Filled.Add, // rotates 45° into an ×
+                    contentDescription = if (expanded) "Close" else "Quick add",
+                    modifier = Modifier.rotate(45f * p),
+                )
+            }
+        },
+    ) {
+        actions.forEach { a ->
+            FloatingActionButtonMenuItem(
+                onClick = { onToggle(false); a.run() },
+                text = { Text(a.label) },
+                icon = { androidx.compose.material3.Icon(a.icon, contentDescription = null) },
+            )
+        }
+    }
+}
+

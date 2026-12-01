@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 
 data class NoteSummary(
     /** File name without `.md`. Doubles as the note's title, Obsidian-style. */
@@ -19,13 +18,13 @@ data class NoteSummary(
 )
 
 /**
- * Notes are plain `.md` files in a vault folder: the file system is the source of truth,
- * so the vault stays portable (Syncthing, Obsidian, any editor). A SQLite FTS index will be
- * layered on top for app-wide search later.
+ * Notes are plain `.md` files in a vault folder: the files are the source of truth, so the vault
+ * stays portable (Syncthing, Obsidian, any editor). The folder is a [VaultStore]: app storage by
+ * default, or one the user picks.
  */
-class NotesRepository(private val vault: File, scope: CoroutineScope) {
-    /** Folder holding the .md files (images can be referenced relative to it). */
-    val vaultDir: File get() = vault
+class NotesRepository(initial: VaultStore, scope: CoroutineScope) {
+    @Volatile var store: VaultStore = initial
+        private set
 
     /** Called after every save (inline reminders, search index). */
     var onSaved: (suspend (name: String, body: String) -> Unit)? = null
@@ -34,58 +33,77 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
     private val mutex = Mutex()
     private val _notes = MutableStateFlow<List<NoteSummary>>(emptyList())
     val notes: StateFlow<List<NoteSummary>> = _notes.asStateFlow()
+    private val _loaded = MutableStateFlow(false)
+    /** False until the first listing finished (so the UI can show a loader, not "no notes"). */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+    private val _location = MutableStateFlow(initial.label)
+    /** Label of the current vault, for Settings. */
+    val location: StateFlow<String> = _location.asStateFlow()
 
     init {
         scope.launch { refresh() }
     }
 
-    suspend fun refresh() = withContext(Dispatchers.IO) {
-        vault.mkdirs()
-        _notes.value = vault.listFiles { f -> f.isFile && f.extension == "md" }
-            .orEmpty()
-            .map { f -> NoteSummary(f.nameWithoutExtension, previewOf(f.readText()), f.lastModified()) }
-            .sortedByDescending { it.modified }
+    /** Switches to another folder. With [copyExisting], notes missing there are copied over first. */
+    suspend fun useStore(next: VaultStore, copyExisting: Boolean) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                if (copyExisting) {
+                    val old = store
+                    old.list().forEach { e -> if (!next.exists(e.name)) old.read(e.name)?.let { next.write(e.name, it) } }
+                }
+                store = next
+            }
+        }
+        _location.value = next.label
+        refresh()
     }
 
-    suspend fun read(name: String): String = withContext(Dispatchers.IO) {
-        fileOf(name).takeIf { it.exists() }?.readText().orEmpty()
+    fun imageModel(relativePath: String): Any? = store.imageModel(relativePath)
+
+    suspend fun refresh() = withContext(Dispatchers.IO) {
+        val s = store
+        _notes.value = s.list()
+            .map { e -> NoteSummary(e.name, previewOf(s.read(e.name).orEmpty()), e.modified) }
+            .sortedByDescending { it.modified }
+        _loaded.value = true
     }
+
+    suspend fun read(name: String): String = withContext(Dispatchers.IO) { store.read(name).orEmpty() }
 
     /** Creates an empty note with a unique "Untitled" name and returns that name. */
     suspend fun create(): String = mutex.withLock {
         withContext(Dispatchers.IO) {
-            vault.mkdirs()
             val name = uniqueName("Untitled")
-            fileOf(name).writeText("")
+            store.write(name, "")
             name
         }.also { refresh() }
     }
 
     suspend fun save(name: String, body: String) {
         mutex.withLock {
-            withContext(Dispatchers.IO) { fileOf(name).writeText(body) }
+            withContext(Dispatchers.IO) { store.write(name, body) }
         }
         refresh()
         onSaved?.invoke(name, body)
     }
 
-    suspend fun exists(name: String): Boolean = withContext(Dispatchers.IO) { fileOf(name).exists() }
+    suspend fun exists(name: String): Boolean = withContext(Dispatchers.IO) { store.exists(name) }
 
     /** Creates [name] with [template] unless it already exists. */
     suspend fun ensure(name: String, template: String) {
         val created = mutex.withLock {
             withContext(Dispatchers.IO) {
-                vault.mkdirs()
-                val f = fileOf(name)
-                if (f.exists()) false else { f.writeText(template); true }
+                if (store.exists(name)) false else { store.write(name, template); true }
             }
         }
         if (created) refresh()
     }
 
-    /** All notes with their bodies (for indexing). */
+    /** All notes with their bodies (for indexing and backups). */
     suspend fun readAll(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
-        vault.listFiles { f -> f.isFile && f.extension == "md" }.orEmpty().map { it.nameWithoutExtension to it.readText() }
+        val s = store
+        s.list().map { it.name to s.read(it.name).orEmpty() }
     }
 
     /**
@@ -98,7 +116,7 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
                 val base = sanitize(newTitle)
                 if (base.isEmpty() || base == name) return@withContext name
                 val target = uniqueName(base)
-                if (fileOf(name).renameTo(fileOf(target))) target else name
+                if (store.rename(name, target)) target else name
             }
         }
         refresh()
@@ -110,17 +128,15 @@ class NotesRepository(private val vault: File, scope: CoroutineScope) {
     }
 
     suspend fun delete(name: String) {
-        mutex.withLock { withContext(Dispatchers.IO) { fileOf(name).delete() } }
+        mutex.withLock { withContext(Dispatchers.IO) { store.delete(name) } }
         refresh()
         onDeleted?.invoke(name)
     }
 
-    private fun fileOf(name: String) = vault.resolve("$name.md")
-
     private fun uniqueName(base: String): String {
-        if (!fileOf(base).exists()) return base
+        if (!store.exists(base)) return base
         var i = 1
-        while (fileOf("$base $i").exists()) i++
+        while (store.exists("$base $i")) i++
         return "$base $i"
     }
 

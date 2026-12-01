@@ -46,7 +46,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import java.io.File
 
 /**
  * Obsidian-style live preview: every block shows rendered markdown except the one being edited,
@@ -55,7 +54,7 @@ import java.io.File
 @Composable
 fun LiveEditor(
     state: LiveEditorState,
-    vaultDir: File,
+    imageModel: (String) -> Any?,
     onOpenNote: (String) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -72,7 +71,7 @@ fun LiveEditor(
                         .clickable(remember { MutableInteractionSource() }, indication = null) { state.focusAt(i) }
                         .padding(vertical = 2.dp),
                 ) {
-                    RenderedBlock(block.kind, colors, vaultDir, onOpenNote, onToggleTask = { state.toggleTask(i) })
+                    RenderedBlock(block.kind, colors, imageModel, onOpenNote, onToggleTask = { state.toggleTask(i) })
                 }
             }
         }
@@ -115,7 +114,7 @@ private fun EditingBlock(state: LiveEditorState, block: Block, colors: InlineCol
 }
 
 @Composable
-private fun RenderedBlock(kind: Kind, colors: InlineColors, vaultDir: File, onOpenNote: (String) -> Unit, onToggleTask: () -> Unit) {
+private fun RenderedBlock(kind: Kind, colors: InlineColors, imageModel: (String) -> Any?, onOpenNote: (String) -> Unit, onToggleTask: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val body = styleFor(kind)
     @Composable fun inline(text: String, style: TextStyle = body) = Text(Inline.render(text, colors, onOpenNote), style = style)
@@ -175,7 +174,7 @@ private fun RenderedBlock(kind: Kind, colors: InlineColors, vaultDir: File, onOp
             }
         }
         is Kind.Image -> {
-            val model: Any = if (kind.src.startsWith("http://") || kind.src.startsWith("https://")) kind.src else File(vaultDir, kind.src)
+            val model: Any? = if (kind.src.startsWith("http://") || kind.src.startsWith("https://")) kind.src else imageModel(kind.src)
             AsyncImage(
                 model = model,
                 contentDescription = kind.alt,

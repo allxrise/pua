@@ -16,6 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import app.pua.ui.components.EmptyState
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -45,13 +49,14 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NotesListScreen(
     repo: NotesRepository,
     onOpen: (String) -> Unit,
 ) {
     val notes by repo.notes.collectAsStateWithLifecycle()
+    val loaded by repo.loaded.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -101,14 +106,12 @@ fun NotesListScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
-            if (shown.isEmpty()) {
+            if (!loaded) {
+                item { Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+            } else if (shown.isEmpty()) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            if (notes.isEmpty()) "No notes yet" else "Nothing matches “$query”",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    if (notes.isEmpty()) EmptyState(Icons.Filled.Edit, "No notes yet", "Tap New note, or keep notes in a synced folder from Settings.")
+                    else EmptyState(Icons.Filled.Search, "Nothing matches “$query”", shape = MaterialShapes.Clover4Leaf)
                 }
             }
             items(shown, key = { it.name }) { note ->
